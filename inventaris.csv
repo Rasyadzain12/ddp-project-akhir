@@ -1,0 +1,8 @@
+kode,nama,kategori,stok,lokasi,keterangan,kondisi,maks_hari,gambar
+BK-001,Algoritma dan Pemrograman,Buku,12,Perpustakaan Lt. 2,Referensi dasar pemrograman Python & logika terstruktur,Tersedia,14,assets/uploads/BK-001.png
+BK-002,Struktur Data dengan Python,Buku,7,Perpustakaan Lt. 2,Buku teks algoritma graph dan struktur data lanjutan,Tersedia,14,library
+BK-003,Basis Data,Buku,6,Perpustakaan Lt. 1,Referensi desain relasional normalisasi dan SQL,Tersedia,14,library
+LAB-001,Arduino Uno,Alat Lab,13,Laboratorium IoT,Kit mikrokontroler lengkap dengan kabel USB & breadboard,Tersedia,7,lab
+LAB-002,Multimeter Digital,Alat Lab,10,Laboratorium Elektronika,Alat ukur tegangan arus dan resistansi presisi tinggi,Tersedia,7,lab
+LAB-003,Laptop Praktikum,Alat Lab,7,Laboratorium Komputer,Unit praktikum pemrograman desain dan komputasi,Tersedia,5,lab
+FAS-002,Proyektor Portabel,Fasilitas Kampus,4,Ruang Sarana,Proyektor HD portabel dengan konektor HDMI & wireless,Tersedia,3,facility

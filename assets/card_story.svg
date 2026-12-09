@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2B677B"/>
+      <stop offset="55%" stop-color="#194254"/>
+      <stop offset="100%" stop-color="#0E2733"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#87C4D8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#87C4D8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="420" fill="url(#sea)"/>
+  <rect width="600" height="420" fill="url(#glow)"/>
+  <!-- Architectural terrace walkways -->
+  <path d="M0 160 Q180 120 340 190 T600 150 L600 225 Q420 260 260 205 T0 230 Z" fill="#2A5B6B" opacity="0.65"/>
+  <g fill="#F3E7D3" opacity="0.9">
+    <rect x="240" y="95" width="76" height="44" rx="6" transform="rotate(-8 240 95)"/>
+    <rect x="355" y="128" width="84" height="48" rx="6" transform="rotate(-6 355 128)"/>
+    <rect x="465" y="96" width="72" height="42" rx="6" transform="rotate(-10 465 96)"/>
+  </g>
+  <g fill="#E5B15E" opacity="0.85">
+    <circle cx="275" cy="145" r="4"/>
+    <circle cx="395" cy="182" r="4"/>
+    <circle cx="498" cy="144" r="4"/>
+  </g>
+</svg>

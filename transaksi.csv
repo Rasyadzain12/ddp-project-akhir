@@ -1,0 +1,6 @@
+id_transaksi,nama,nim,kode_barang,nama_item,jumlah,tanggal_pinjam,jatuh_tempo,tanggal_kembali,status,denda,keperluan
+TRX-0001,Nadia Putri,0110223011,BK-001,Algoritma dan Pemrograman,1,2026-11-13,2026-11-20,2026-11-19,Dikembalikan,0,Belajar UTS
+TRX-0002,Raka Pratama,0110223045,FAS-001,Ruang Diskusi A,1,2026-11-16,2026-11-18,2026-11-19,Dikembalikan,2000,Rapat kelompok DDP
+TRX-0003,Salsa Aulia,0110223078,LAB-002,Multimeter Digital,2,2026-11-19,2026-11-22,2026-11-22,Dikembalikan,0,Praktikum rangkaian
+TRX-0004,Dimas Wijaya,0110223092,BK-002,Struktur Data dengan Python,1,2026-11-17,2026-11-23,,Dipinjam,0,Referensi tugas akhir
+TRX-0005,Farah Nabila,0110223104,LAB-001,Arduino Uno,2,2026-11-24,2026-11-29,,Dipinjam,0,Proyek IoT kampus

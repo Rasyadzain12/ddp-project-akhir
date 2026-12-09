@@ -1,0 +1,566 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 4px;
+      height: auto;
+      overflow: hidden;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #171c20;
+      background: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #root {
+      background: linear-gradient(180deg, #ffffff 0%, #fcfbf8 100%);
+      border: 1px solid #e2ddd2;
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 12px 30px rgba(20, 30, 38, 0.06);
+    }
+    .top, .foot, .nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .top {
+      border-bottom: 1px solid #efece4;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+    }
+    .title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .title {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      color: #8e6334;
+      font-weight: 800;
+    }
+    .hint {
+      font-size: 12px;
+      color: #656e75;
+    }
+    .presets {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button {
+      border: 1px solid #e2ddd2;
+      background: #faf8f4;
+      color: #183442;
+      border-radius: 999px;
+      padding: 6px 12px;
+      cursor: pointer;
+      font: 600 11.5px inherit;
+      transition: all 0.16s ease;
+    }
+    button:hover {
+      background: #183442;
+      color: #fff;
+      border-color: #183442;
+      transform: translateY(-1px);
+    }
+    button.active-preset {
+      background: #183442;
+      color: #fff;
+      border-color: #183442;
+    }
+    .nav {
+      margin-bottom: 10px;
+    }
+    .nav button {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      font-size: 17px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 11px;
+      color: #656e75;
+      flex-wrap: wrap;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+    .months {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+    @media (max-width: 680px) {
+      .months { grid-template-columns: 1fr; }
+    }
+    .month-head {
+      text-align: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #171c20;
+      margin-bottom: 10px;
+    }
+    .weekdays, .days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+    }
+    .weekdays { margin-bottom: 6px; }
+    .days {
+      row-gap: 4px;
+      touch-action: none;
+    }
+    .weekday {
+      text-align: center;
+      font-size: 10.5px;
+      color: #889198;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .day {
+      height: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.1s ease, color 0.1s ease, transform 0.1s ease;
+    }
+    .day.selectable:hover:not(.start):not(.end) {
+      background: #edeae2;
+    }
+    .day.empty {
+      cursor: default;
+      pointer-events: none;
+    }
+    .day.disabled {
+      color: #c3c7ca;
+      cursor: not-allowed;
+      text-decoration: line-through;
+      text-decoration-color: rgba(195, 199, 202, 0.55);
+    }
+    .day.today:not(.start):not(.end) {
+      border: 1.5px solid #8e6334;
+      font-weight: 700;
+    }
+    .day.range {
+      background: #e3eef3;
+      border-radius: 0;
+      color: #183442;
+      font-weight: 600;
+    }
+    .day.preview.range {
+      background: rgba(24, 52, 66, 0.15);
+    }
+    .day.start, .day.end {
+      background: linear-gradient(135deg, #183442 0%, #264c5f 100%);
+      color: #fff;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(24, 52, 66, 0.25);
+      z-index: 2;
+    }
+    .day.start { border-radius: 999px 0 0 999px; }
+    .day.end { border-radius: 0 999px 999px 0; }
+    .day.start.end { border-radius: 999px; }
+    .dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #c98a3a;
+      margin-top: 2px;
+    }
+    .day.start .dot, .day.end .dot {
+      background: #f4d092;
+    }
+    .foot {
+      border-top: 1px solid #efece4;
+      margin-top: 14px;
+      padding-top: 12px;
+    }
+    .summary {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .pill {
+      background: #f6f4ef;
+      border: 1px solid #e2ddd2;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+    .pill b { color: #183442; }
+    .arrow {
+      color: #8e6334;
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .duration {
+      background: #183442;
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    const MONTHS = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+    const WEEKDAYS = ["Sen","Sel","Rab","Kam","Jum","Sab","Min"];
+
+    let payload = {};
+    let start = "";
+    let end = "";
+    let lastPropStart = "";
+    let lastPropEnd = "";
+    let viewYear = new Date().getFullYear();
+    let viewMonth = new Date().getMonth();
+
+    let dragging = false;
+    let dragMoved = false;
+    let dragAnchor = null;
+    let awaitingSecond = false;
+    let clickAnchor = null;
+    let hoverIso = null;
+
+    let lastSentHeight = 0;
+
+    function postToStreamlit(type, extra) {
+      window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, extra || {}), "*");
+    }
+
+    function updateHeight() {
+      const root = document.getElementById("root");
+      if (!root) return;
+      const h = Math.ceil(root.getBoundingClientRect().height) + 12;
+      if (h > 0 && h !== lastSentHeight) {
+        lastSentHeight = h;
+        postToStreamlit("streamlit:setFrameHeight", { height: h });
+      }
+    }
+
+    function iso(y, m, d) {
+      return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+
+    function parse(v) {
+      if (!v || typeof v !== "string") return null;
+      const p = v.slice(0, 10).split("-").map(Number);
+      if (p.length !== 3 || p.some(Number.isNaN)) return null;
+      return new Date(p[0], p[1] - 1, p[2]);
+    }
+
+    function add(v, n) {
+      const d = parse(v);
+      if (!d) return v;
+      d.setDate(d.getDate() + n);
+      return iso(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    function diff(a, b) {
+      const da = parse(a), db = parse(b);
+      if (!da || !db) return 0;
+      return Math.round((db - da) / 86400000);
+    }
+
+    function clamp(a, b) {
+      let s = a > b ? b : a;
+      let e = a > b ? a : b;
+      const min = payload.min_date || iso(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+      if (s < min) s = min;
+      if (e < s) e = s;
+      const max = Number(payload.max_days || 14);
+      if (max > 0 && diff(s, e) > max) {
+        if (a <= b) {
+          e = add(s, max);
+        } else {
+          s = add(e, -max);
+          if (s < min) { s = min; e = add(s, max); }
+        }
+      }
+      return [s, e];
+    }
+
+    function readable(v) {
+      const d = parse(v);
+      return d ? `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getFullYear()}` : "-";
+    }
+
+    function activeRange() {
+      if (dragging && dragAnchor) return clamp(dragAnchor, hoverIso || dragAnchor);
+      if (awaitingSecond && clickAnchor) return clamp(clickAnchor, hoverIso || clickAnchor);
+      return [start, end];
+    }
+
+    function commitRange(s, e) {
+      [start, end] = clamp(s, e);
+      lastPropStart = start;
+      lastPropEnd = end;
+      paintSelection();
+      postToStreamlit("streamlit:setComponentValue", {
+        value: { start: start, end: end },
+        dataType: "json",
+      });
+    }
+
+    function paintSelection() {
+      const [s, e] = activeRange();
+      const isPreview = dragging || awaitingSecond;
+      document.querySelectorAll(".day.selectable[data-iso]").forEach((el) => {
+        const v = el.dataset.iso;
+        el.classList.toggle("start", Boolean(s && v === s));
+        el.classList.toggle("end", Boolean(e && v === e));
+        el.classList.toggle("range", Boolean(s && e && v > s && v < e));
+        el.classList.toggle("preview", Boolean(isPreview && s && e && v > s && v < e));
+      });
+
+      const dur = diff(s, e);
+      const startEl = document.getElementById("rk-start-lbl");
+      const endEl = document.getElementById("rk-end-lbl");
+      const durEl = document.getElementById("rk-dur-lbl");
+      const hintEl = document.getElementById("rk-hint-lbl");
+      if (startEl) startEl.textContent = readable(s);
+      if (endEl) endEl.textContent = readable(e);
+      if (durEl) durEl.textContent = dur === 0 ? "1 hari (hari sama)" : `${dur} hari`;
+      if (hintEl) {
+        hintEl.textContent = dragging
+          ? `Menyeret rentang: ${readable(s)} → ${readable(e)} (lepas untuk pilih)`
+          : awaitingSecond
+          ? `Pilih tanggal selesai (maks ${Number(payload.max_days || 14)} hari)...`
+          : `Seret (drag) atau klik tanggal mulai hingga selesai · Maks ${Number(payload.max_days || 14)} hari`;
+      }
+      document.querySelectorAll("[data-preset]").forEach((b) => {
+        const d = Number(b.dataset.preset);
+        b.classList.toggle("active-preset", !isPreview && ((d === 1 && dur === 0) || (d > 1 && dur === d)));
+      });
+    }
+
+    function monthHtml(y, m) {
+      const first = new Date(y, m, 1);
+      const count = new Date(y, m + 1, 0).getDate();
+      const offset = (first.getDay() + 6) % 7;
+      const minDate = payload.min_date || "";
+      const bookedMap = payload.booked_map || {};
+
+      let cells = "";
+      for (let i = 0; i < offset; i++) cells += '<div class="day empty"></div>';
+      for (let d = 1; d <= count; d++) {
+        const v = iso(y, m, d);
+        const disabled = minDate && v < minDate;
+        const booked = Number(bookedMap[v] || 0);
+        const cls = ["day", disabled ? "disabled" : "selectable"];
+        if (v === payload.today) cls.push("today");
+        if (booked > 0) cls.push("booked");
+        const title = booked > 0 ? `title="${booked} unit sedang dipinjam pada tanggal ini"` : "";
+        cells += `<div class="${cls.join(" ")}" data-iso="${v}" ${title}><span>${d}</span>${booked > 0 ? '<span class="dot"></span>' : ""}</div>`;
+      }
+      return `<div><div class="month-head">${MONTHS[m]} ${y}</div><div class="weekdays">${WEEKDAYS.map((w) => `<div class="weekday">${w}</div>`).join("")}</div><div class="days">${cells}</div></div>`;
+    }
+
+    function render() {
+      const m2 = (viewMonth + 1) % 12;
+      const y2 = viewMonth === 11 ? viewYear + 1 : viewYear;
+      const max = Number(payload.max_days || 14);
+      const presets = [1, 3, 7, 14].filter((d) => d <= max || d === 1);
+
+      document.getElementById("root").innerHTML = `
+        <div class="top">
+          <div class="title-wrap">
+            <div class="title">Kalender Peminjaman Interaktif</div>
+            <div class="hint" id="rk-hint-lbl"></div>
+          </div>
+          <div class="presets">
+            ${presets.map((d) => `<button data-preset="${d}" type="button">${d} Hari</button>`).join("")}
+          </div>
+        </div>
+        <div class="nav">
+          <button id="prev" type="button" aria-label="Bulan sebelumnya">‹</button>
+          <div class="legend">
+            <span class="legend-item"><span class="swatch" style="background:#183442;border-radius:50%;"></span>Mulai / Selesai</span>
+            <span class="legend-item"><span class="swatch" style="background:#e3eef3;"></span>Rentang Dipilih</span>
+            <span class="legend-item"><span class="swatch" style="background:#c98a3a;border-radius:50%;"></span>Ada Jadwal Pinjam</span>
+          </div>
+          <button id="next" type="button" aria-label="Bulan berikutnya">›</button>
+        </div>
+        <div class="months">${monthHtml(viewYear, viewMonth)}${monthHtml(y2, m2)}</div>
+        <div class="foot">
+          <div class="summary">
+            <div class="pill">Mulai: <b id="rk-start-lbl"></b></div>
+            <span class="arrow">→</span>
+            <div class="pill">Selesai: <b id="rk-end-lbl"></b></div>
+          </div>
+          <div class="duration" id="rk-dur-lbl"></div>
+        </div>
+      `;
+
+      document.getElementById("prev").onclick = () => {
+        viewMonth--;
+        if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+        render();
+      };
+      document.getElementById("next").onclick = () => {
+        viewMonth++;
+        if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+        render();
+      };
+      document.querySelectorAll("[data-preset]").forEach((b) => {
+        b.onclick = () => {
+          const d = Number(b.dataset.preset);
+          const min = payload.min_date || iso(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+          const base = start && start >= min ? start : min;
+          awaitingSecond = false;
+          clickAnchor = null;
+          commitRange(base, d <= 1 ? base : add(base, d));
+        };
+      });
+
+      document.querySelectorAll(".day.selectable[data-iso]").forEach((el) => {
+        const v = el.dataset.iso;
+        el.onpointerdown = (e) => {
+          if (e.button && e.button !== 0) return;
+          e.preventDefault();
+          dragging = true;
+          dragMoved = false;
+          dragAnchor = v;
+          hoverIso = v;
+          paintSelection();
+        };
+        el.onpointerenter = () => {
+          if (dragging && dragAnchor) {
+            if (v !== dragAnchor) dragMoved = true;
+            hoverIso = v;
+            paintSelection();
+          } else if (awaitingSecond && clickAnchor) {
+            hoverIso = v;
+            paintSelection();
+          }
+        };
+      });
+
+      paintSelection();
+      updateHeight();
+    }
+
+    function hitTestDate(clientX, clientY) {
+      const el = document.elementFromPoint(clientX, clientY)?.closest(".day.selectable[data-iso]");
+      return el ? el.dataset.iso : null;
+    }
+
+    window.addEventListener("pointermove", (e) => {
+      if (!dragging || !dragAnchor) return;
+      const hit = hitTestDate(e.clientX, e.clientY);
+      if (hit) {
+        if (hit !== dragAnchor) dragMoved = true;
+        if (hoverIso !== hit) {
+          hoverIso = hit;
+          paintSelection();
+        }
+      }
+    });
+
+    window.addEventListener("touchmove", (e) => {
+      if (!dragging || !dragAnchor || !e.touches.length) return;
+      const t = e.touches[0];
+      const hit = hitTestDate(t.clientX, t.clientY);
+      if (hit) {
+        if (hit !== dragAnchor) dragMoved = true;
+        if (hoverIso !== hit) {
+          hoverIso = hit;
+          paintSelection();
+        }
+      }
+    }, { passive: true });
+
+    function finishDrag() {
+      if (!dragging) return;
+      const moved = dragMoved;
+      const a = dragAnchor;
+      const target = hoverIso || a;
+      dragging = false;
+      dragMoved = false;
+      dragAnchor = null;
+
+      if (moved && a && target) {
+        awaitingSecond = false;
+        clickAnchor = null;
+        commitRange(a, target);
+      } else if (a) {
+        if (!awaitingSecond) {
+          awaitingSecond = true;
+          clickAnchor = a;
+          hoverIso = a;
+          paintSelection();
+        } else {
+          const first = clickAnchor;
+          awaitingSecond = false;
+          clickAnchor = null;
+          commitRange(first, a);
+        }
+      }
+    }
+
+    window.addEventListener("pointerup", finishDrag);
+    window.addEventListener("touchend", finishDrag);
+
+    window.addEventListener("message", (event) => {
+      if (!event.data || event.data.type !== "streamlit:render") return;
+      const args = event.data.args || {};
+      payload = args.data || args;
+      const inStart = payload.start || payload.min_date || iso(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+      const inEnd = payload.end || inStart;
+
+      if (inStart !== lastPropStart || inEnd !== lastPropEnd) {
+        start = inStart;
+        end = inEnd;
+        lastPropStart = inStart;
+        lastPropEnd = inEnd;
+        const d = parse(inStart);
+        if (d) {
+          viewYear = d.getFullYear();
+          viewMonth = d.getMonth();
+        }
+      }
+      render();
+      requestAnimationFrame(() => { lastSentHeight = 0; updateHeight(); });
+    });
+
+    // Initial render + tell Streamlit component is ready
+    const todayIso = iso(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+    start = todayIso;
+    end = add(todayIso, 7);
+    render();
+    postToStreamlit("streamlit:componentReady", { apiVersion: 1 });
+  </script>
+</body>
+</html>

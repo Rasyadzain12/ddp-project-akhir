@@ -1,0 +1,12 @@
+{
+  "campus_name": "STT Terpadu Nurul Fikri",
+  "unit_name": "Kelompok 13 · TI02",
+  "fine_per_day": 2000,
+  "default_max_days": 14,
+  "categories": [
+    "Buku",
+    "Alat Lab",
+    "Fasilitas Kampus"
+  ],
+  "admin_password_hash": "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9"
+}

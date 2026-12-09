@@ -1,0 +1,33 @@
+[theme]
+base = "light"
+primaryColor = "#183442"
+backgroundColor = "#F6F4EF"
+secondaryBackgroundColor = "#EDEAE2"
+textColor = "#171C20"
+linkColor = "#8E6334"
+borderColor = "#E2DDD2"
+codeBackgroundColor = "#EDEAE2"
+font = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+headingFont = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+baseRadius = "12px"
+buttonRadius = "999px"
+baseFontSize = 15
+showWidgetBorder = true
+showSidebarBorder = false
+
+dataframeBorderColor = "#E2DDD2"
+dataframeHeaderBackgroundColor = "#183442"
+
+chartCategoricalColors = ["#183442", "#8E6334", "#3E6B5C", "#5B7C99", "#B48A5A", "#6D787D", "#2E4F4F"]
+chartSequentialColors = ["#F4F1EA", "#E5DED0", "#D1C5B0", "#B5A58B", "#8E7A5F", "#656D6F", "#455B64", "#2F4B57", "#1F3C4A", "#183442"]
+
+[theme.sidebar]
+backgroundColor = "#EFECE4"
+secondaryBackgroundColor = "#E5E0D5"
+textColor = "#171C20"
+borderColor = "#DED8CC"
+primaryColor = "#183442"
+linkColor = "#8E6334"
+
+[server]
+enableStaticServing = true
