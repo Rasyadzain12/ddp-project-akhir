@@ -52,3 +52,4 @@ Buka `http://localhost:8501` di browser.
 - `inventaris.csv`, `transaksi.csv`, `settings.json` — penyimpanan data lokal.
 - `requirements.txt` — dependensi Python.
 # ddp-project-akhir
+# ddp-project-akhir
