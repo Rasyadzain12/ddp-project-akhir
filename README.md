@@ -22,10 +22,11 @@ Aplikasi manajemen peminjaman buku, alat laboratorium, dan fasilitas kampus berb
 - **Laporan & analitik interaktif**: filter periode tanggal/kategori/status/kata kunci, KPI ringkasan, grafik interaktif (kategori, tren harian, item terpopuler), tabel utilisasi stok, serta unduhan CSV & TXT.
 - **Pengaturan dinamis**: tambah/ubah/hapus kategori fasilitas, atur nama kampus & tarif denda harian, ganti kata sandi admin, serta muat ulang/kosongkan data demo.
 
-## Cara Menjalankan (Windows PowerShell)
+## Cara Menjalankan di Komputer Lain (Windows / macOS / Linux)
 
-Pastikan berada di dalam folder `CampusHub1`:
+Pastikan Python `>=3.9` terpasang, lalu masuk ke folder `CampusHub1`:
 
+### Windows (PowerShell)
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -33,28 +34,45 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Atau tanpa virtual environment:
-
-```powershell
-python -m pip install -r requirements.txt
-python -m streamlit run app.py
+### macOS / Linux (Terminal)
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+python3 -m streamlit run app.py
 ```
 
-Buka `http://localhost:8501` di browser.
+Atau jalankan langsung dari luar folder (`streamlit run CampusHub1/app.py`), lalu buka `http://localhost:8501` di browser.
+
+## Deploy ke Streamlit Community Cloud
+1. Pastikan `.venv/` tidak ikut di-push ke GitHub (sudah diatur di `.gitignore`; bila `.venv/` sempat ter-commit sebelumnya, jalankan `git rm -r --cached .venv __pycache__ .DS_Store sessions.json`).
+2. Push repositori ke GitHub.
+3. Buka [share.streamlit.io](https://share.streamlit.io) → **Create app** → pilih repositori, branch `main`, dan **Main file path**: `app.py`.
+4. *(Opsional)* Tambahkan `CAMPUSHUB_ADMIN_PASSWORD = "sandi_rahasia"` di **App settings → Secrets**.
+5. Klik **Deploy**.
 
 ## Akses Akun Demo
 - **User (Mahasiswa)**: username `nadia` (atau NIM `0110223011`), kata sandi `user123` — atau buat akun baru langsung dari tab **Buat Akun Baru**.
 - **Admin (Pengelola)**: pilih peran **Admin (Pengelola)** di halaman masuk dengan kata sandi awal `admin123` (bisa diubah langsung di tab **Pengaturan dinamis** atau melalui environment variable `CAMPUSHUB_ADMIN_PASSWORD`).
 
 ## Struktur Berkas
-- `app.py` — titik masuk aplikasi, gerbang autentikasi, navigasi peran, dan perutean halaman.
-- `views/` — modul tampilan per halaman (`auth.py`, `beranda.py`, `katalog.py`, `pinjam.py`, `pengembalian.py`, `admin.py`).
-- `ui.py` — komponen UI bersama (kartu item, badge, modal dialog, dan pemuat tema CSS).
-- `calendar_component.py` — komponen kalender interaktif klik & swipe (`assets/range_calendar/`).
-- `logic.py` — kelas OOP, autentikasi user/admin, validasi bisnis, manajemen kategori/pengaturan dinamis, transaksi, dan denda.
-- `.streamlit/config.toml` — konfigurasi tema editorial dan static serving.
-- `assets/` — gaya CSS (`style.css`), aset visual kampus, komponen kalender, dan unggahan foto fasilitas.
-- `inventaris.csv`, `transaksi.csv`, `users.csv`, `settings.json` — penyimpanan data lokal.
-- `requirements.txt` — dependensi Python.
-# ddp-project-akhir
-# ddp-project-akhir
+```
+CampusHub1/
+├── css/
+│   └── style.css          # Tema visual dan tata letak CSS
+├── modul/
+│   ├── __init__.py
+│   ├── auth.py            # Portal masuk & daftar akun User/Admin
+│   ├── user.py            # Halaman User (Beranda, Katalog, Ajukan Pinjam, Pengembalian)
+│   ├── admin.py           # Halaman Admin (Kelola Fasilitas, Transaksi, Laporan, Pengaturan)
+│   ├── helpers.py         # Komponen UI bersama, kalender seret, popup, & sesi login
+│   └── logic.py           # Kelas OOP, autentikasi, validasi bisnis, & simpan CSV/JSON
+├── assets/                # Ikon SVG, foto unggahan, & komponen kalender/cookie
+├── app.py                 # Titik masuk aplikasi & perutean halaman
+├── inventaris.csv         # Data fasilitas & stok
+├── transaksi.csv          # Data transaksi peminjaman & pembayaran
+├── users.csv              # Data akun peminjam terdaftar
+├── settings.json          # Pengaturan kampus, tarif layanan, & admin
+└── requirements.txt       # Dependensi Python
+```
+# tugas-dep-uas-semester-1
