@@ -128,15 +128,16 @@ def _classify_verify_task(row):
 
 
 def _build_verify_queue(enriched_trx):
-    """Kumpulkan seluruh transaksi yang membutuhkan verifikasi persetujuan atau pembayaran."""
+    """Kumpulkan seluruh transaksi yang membutuhkan verifikasi persetujuan, bukti bayar, atau masih belum lunas."""
     if enriched_trx.empty:
         return enriched_trx.copy()
     mask_pending = enriched_trx["status"] == "Menunggu Persetujuan"
-    mask_pay_confirm = (~enriched_trx["status"].isin(["Menunggu Persetujuan", "Ditolak"])) & (
-        enriched_trx["status_bayar"] == "Menunggu Konfirmasi"
+    not_pending_or_rejected = ~enriched_trx["status"].isin(["Menunggu Persetujuan", "Ditolak"])
+    mask_pay_confirm = not_pending_or_rejected & (enriched_trx["status_bayar"] == "Menunggu Konfirmasi")
+    mask_unpaid = not_pending_or_rejected & (
+        enriched_trx["status_bayar"].isin(["Belum Lunas", "Belum Lunas (Loket)"])
     )
-    mask_unpaid_active = (enriched_trx["status"] == "Dipinjam") & (enriched_trx["status_bayar"] != "Lunas")
-    queue = enriched_trx[mask_pending | mask_pay_confirm | mask_unpaid_active].copy()
+    queue = enriched_trx[mask_pending | mask_pay_confirm | mask_unpaid].copy()
     if queue.empty:
         return queue
 
@@ -190,7 +191,8 @@ def _render_verification_tab(enriched_trx, inventory):
         "Semua Perlu Verifikasi",
         "Pengajuan Pinjam Baru",
         "Verifikasi Bukti Bayar",
-        "Tagihan Belum Lunas",
+        "Tagihan Belum Lunas (Menunggu User)",
+        "Semua Antrean & Tagihan",
     ]
     method_opts = ["Semua"] + PAYMENT_METHODS
     proof_opts = ["Semua", "Sudah Unggah Bukti", "Belum Ada Bukti"]
@@ -206,7 +208,7 @@ def _render_verification_tab(enriched_trx, inventory):
 
     with st.container(border=True):
         st.caption("FILTER ANTREAN VERIFIKASI")
-        v1, v2, v3 = st.columns([1.45, 1.15, 1.15])
+        v1, v2, v3 = st.columns([1.6, 1.1, 1.1])
         ver_type = v1.selectbox("Jenis verifikasi", type_opts, key="adm_ver_type")
         ver_method = v2.selectbox("Metode bayar", method_opts, key="adm_ver_method")
         ver_proof = v3.selectbox("Kelengkapan bukti", proof_opts, key="adm_ver_proof")
@@ -222,14 +224,14 @@ def _render_verification_tab(enriched_trx, inventory):
     shown_q = queue_all.copy()
     if ver_type == "Semua Perlu Verifikasi":
         shown_q = shown_q[shown_q["tugas_verifikasi"].isin(["Persetujuan Pinjam Baru", "Verifikasi Bukti Bayar"])]
-        if shown_q.empty:
-            shown_q = queue_all.copy()
     elif ver_type == "Pengajuan Pinjam Baru":
         shown_q = shown_q[shown_q["tugas_verifikasi"] == "Persetujuan Pinjam Baru"]
     elif ver_type == "Verifikasi Bukti Bayar":
         shown_q = shown_q[shown_q["tugas_verifikasi"] == "Verifikasi Bukti Bayar"]
-    elif ver_type == "Tagihan Belum Lunas":
-        shown_q = shown_q[shown_q["status_bayar"] != "Lunas"]
+    elif ver_type == "Tagihan Belum Lunas (Menunggu User)":
+        shown_q = shown_q[shown_q["tugas_verifikasi"] == "Tagihan Belum Lunas"]
+    elif ver_type == "Semua Antrean & Tagihan":
+        shown_q = queue_all.copy()
 
     if ver_method != "Semua":
         shown_q = shown_q[shown_q["metode_bayar"] == ver_method]
