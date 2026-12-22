@@ -177,6 +177,15 @@ def _render_verification_tab(enriched_trx, inventory):
         st.success("Semua pengajuan dan pembayaran sudah terverifikasi. Tidak ada antrean saat ini.", icon=":material/verified:")
         return
 
+    new_req_cnt = int((queue_all["tugas_verifikasi"] == "Persetujuan Pinjam Baru").sum())
+    pay_chk_cnt = int((queue_all["tugas_verifikasi"] == "Verifikasi Bukti Bayar").sum())
+    unpaid_only_cnt = int((queue_all["tugas_verifikasi"] == "Tagihan Belum Lunas").sum())
+    q_m1, q_m2, q_m3 = st.columns(3)
+    q_m1.metric("Pengajuan Pinjam Baru", f"{new_req_cnt} orang", border=True)
+    q_m2.metric("Verifikasi Bukti Bayar", f"{pay_chk_cnt} transaksi", border=True)
+    q_m3.metric("Tagihan Belum Lunas", f"{unpaid_only_cnt} transaksi", border=True)
+    st.markdown("")
+
     type_opts = [
         "Semua Perlu Verifikasi",
         "Pengajuan Pinjam Baru",
@@ -248,23 +257,23 @@ def _render_verification_tab(enriched_trx, inventory):
         )
         return
 
+    shown_q = shown_q.copy()
+    shown_q["fasilitas_qty"] = [
+        f"{r['nama_item']} ({int(r['jumlah'])}x)" for _, r in shown_q.iterrows()
+    ]
+    st.markdown("**Daftar Pemohon & Antrean Verifikasi**")
     st.dataframe(
-        shown_q[["id_transaksi", "tugas_verifikasi", "nama", "nim", "nama_item", "jumlah", "jadwal", "total_tagihan", "nominal_dibayar", "sisa_tagihan", "metode_bayar", "status_bayar", "ada_bukti"]],
+        shown_q[["id_transaksi", "nama", "nim", "fasilitas_qty", "tugas_verifikasi", "total_tagihan", "status_bayar", "ada_bukti"]],
         hide_index=True,
         column_config={
             "id_transaksi": st.column_config.TextColumn("ID"),
-            "tugas_verifikasi": st.column_config.TextColumn("Jenis Tugas"),
             "nama": st.column_config.TextColumn("Peminjam"),
             "nim": st.column_config.TextColumn("NIM"),
-            "nama_item": st.column_config.TextColumn("Fasilitas"),
-            "jumlah": st.column_config.NumberColumn("Qty"),
-            "jadwal": st.column_config.TextColumn("Jadwal Pinjam"),
-            "total_tagihan": st.column_config.NumberColumn("Total Tagihan", format="Rp%d"),
-            "nominal_dibayar": st.column_config.NumberColumn("Sudah Dibayar", format="Rp%d"),
-            "sisa_tagihan": st.column_config.NumberColumn("Sisa Bayar", format="Rp%d"),
-            "metode_bayar": st.column_config.TextColumn("Metode"),
+            "fasilitas_qty": st.column_config.TextColumn("Fasilitas"),
+            "tugas_verifikasi": st.column_config.TextColumn("Jenis Verifikasi"),
+            "total_tagihan": st.column_config.NumberColumn("Nominal", format="Rp%d"),
             "status_bayar": st.column_config.TextColumn("Status Bayar"),
-            "ada_bukti": st.column_config.TextColumn("Bukti Bayar"),
+            "ada_bukti": st.column_config.TextColumn("Bukti"),
         },
     )
 
@@ -273,11 +282,11 @@ def _render_verification_tab(enriched_trx, inventory):
     if st.session_state.get("adm_ver_selected_tid") not in tid_options:
         st.session_state["adm_ver_selected_tid"] = tid_options[0]
     sel_labels = {
-        r["id_transaksi"]: f"{r['id_transaksi']} · [{r['tugas_verifikasi']}] {r['nama']} — {r['nama_item']} (Tagihan {money(r['total_tagihan'])})"
+        r["id_transaksi"]: f"{r['id_transaksi']} · {r['nama']} ({r['nim']}) — {r['nama_item']} [{r['tugas_verifikasi']}]"
         for _, r in shown_q.iterrows()
     }
     sel_tid = st.selectbox(
-        "Pilih transaksi dari daftar di atas untuk diperiksa & diverifikasi",
+        "Pilih pemohon dari daftar di atas untuk diperiksa & diverifikasi",
         tid_options,
         format_func=sel_labels.get,
         key="adm_ver_selected_tid",
@@ -297,28 +306,29 @@ def _render_verification_tab(enriched_trx, inventory):
     stock_ok = (len(inv_match) > 0) and (cur_cond != "Maintenance") and (cur_stock >= req_qty)
 
     with st.container(border=True):
-        col_det, col_act = st.columns([1.15, 1.0], gap="large", vertical_alignment="top")
+        st.markdown(f"#### {row['id_transaksi']} — {row['nama']} (`{row['nim']}`)")
+        with st.container(horizontal=True):
+            st.badge(str(row["tugas_verifikasi"]), color="orange" if is_new_request else "blue")
+            st.badge(f"Status Pinjam: {row['status']}", color="gray")
+            st.badge(f"Status Bayar: {row['status_bayar']}", color="green" if row["status_bayar"] == "Lunas" else "red")
+        st.divider()
+
+        col_det, col_act = st.columns([1.1, 1.0], gap="large", vertical_alignment="top")
 
         with col_det:
-            st.markdown(f"#### {row['id_transaksi']} — {row['nama_item']}")
-            b1, b2, b3 = st.columns(3)
-            b1.badge(str(row["tugas_verifikasi"]), color="orange" if is_new_request else "blue")
-            b2.badge(f"Pinjam: {row['status']}", color="gray")
-            b3.badge(f"Bayar: {row['status_bayar']}", color="green" if row["status_bayar"] == "Lunas" else "red")
-
-            st.divider()
-            d1, d2 = st.columns(2)
-            d1.markdown(f"**Peminjam**  \n{row['nama']} (`{row['nim']}`)")
-            d2.markdown(f"**Fasilitas & Jumlah**  \n`{row['kode_barang']}` · **{req_qty} unit**")
-            d3, d4 = st.columns(2)
-            d3.markdown(f"**Jadwal Pinjam**  \n{format_id_date(row['tanggal_pinjam'])} – {format_id_date(row['jatuh_tempo'])}")
-            d4.markdown(f"**Metode Pembayaran**  \n{row['metode_bayar']}")
-            st.markdown(f"**Keperluan:** {row['keperluan'] or '-'}")
-
-            m_b1, m_b2, m_b3 = st.columns(3)
-            m_b1.metric("Total Tagihan", money(total_due_val), help=f"Biaya {money(biaya_val)} + Denda {money(denda_val)}")
-            m_b2.metric("Sudah Dibayar", money(paid_so_far))
-            m_b3.metric("Sisa Tagihan", money(sisa_val))
+            st.markdown("**Detail Pengajuan & Tagihan**")
+            st.markdown(
+                f"- **Fasilitas:** `{row['kode_barang']}` — {row['nama_item']} (**{req_qty} unit**)\n"
+                f"- **Jadwal Pinjam:** {format_id_date(row['tanggal_pinjam'])} – {format_id_date(row['jatuh_tempo'])}\n"
+                f"- **Keperluan:** {row['keperluan'] or '-'}\n"
+                f"- **Metode Bayar:** {row['metode_bayar']}"
+            )
+            with st.container(border=True):
+                st.markdown(
+                    f"**Rincian Pembayaran**  \n"
+                    f"Biaya Pinjam: **{money(biaya_val)}** · Denda: **{money(denda_val)}**  \n"
+                    f"Total Tagihan: **{money(total_due_val)}** · Sudah Dibayar: **{money(paid_so_far)}** · Sisa: **{money(sisa_val)}**"
+                )
 
             if is_new_request:
                 if stock_ok:
@@ -326,7 +336,7 @@ def _render_verification_tab(enriched_trx, inventory):
                 else:
                     st.error(f"Perhatian stok: tersedia **{cur_stock} unit** (diminta {req_qty} unit, kondisi {cur_cond}).", icon=":material/warning:")
             else:
-                st.info("Transaksi ini sudah disetujui sebelumnya. Periksa bukti bayar, pastikan nominal diterima sesuai, lalu konfirmasi Lunas.", icon=":material/info:")
+                st.info("Pinjaman sudah berjalan/selesai. Cek bukti bayar di sebelah kanan lalu konfirmasi Lunas.", icon=":material/info:")
 
         with col_act:
             st.markdown("**1. Periksa Bukti Pembayaran**")

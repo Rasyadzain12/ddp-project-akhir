@@ -11,6 +11,7 @@ from modul.helpers import (
     render_flow_steps,
     render_item_card,
     render_item_spotlight,
+    render_payment_proof_preview,
     render_payment_summary_box,
     render_qris_card,
     reset_catalog_filters,
@@ -28,6 +29,7 @@ from modul.logic import (
     enrich_transactions_status,
     filter_transactions,
     get_item_booked_dates,
+    get_pending_loan_for_user_item,
     money,
     return_loan,
     submit_payment_proof,
@@ -424,12 +426,25 @@ def render_pinjam(inventory, settings):
     fee_rate = int(settings.get("loan_fee_per_day", 2000))
     total_fee = calculate_loan_fee(DATA, int(borrower_qty), bill_days)
 
+    existing_pending = get_pending_loan_for_user_item(DATA, borrower_nim, selected_kode)
+
     with st.container(border=True):
         st.subheader(":material/payments: Pembayaran & Bukti Transfer")
+        if existing_pending:
+            st.warning(
+                f"Pengajuan Anda untuk **{sel_row['nama']}** sudah terkirim (**{existing_pending['id_transaksi']}**, "
+                f"periode {format_id_date(existing_pending['tanggal_pinjam'])} – {format_id_date(existing_pending['jatuh_tempo'])}) "
+                "dan sedang **Menunggu Persetujuan Admin**. Anda tidak perlu mengajukan ulang.",
+                icon=":material/hourglass_top:",
+            )
+            if st.button("Pantau Status Pengajuan Saya", type="primary", icon=":material/arrow_forward:", key="dup_to_return_btn"):
+                go_to("Pengembalian")
+                st.rerun()
+
         pay_l, pay_r = st.columns([1.35, 1.0], gap="large", vertical_alignment="top")
 
         with pay_l:
-            pay_method = st.radio("Pilih metode pembayaran", PAYMENT_METHODS, horizontal=True, key="loan_payment_method")
+            pay_method = st.radio("Pilih metode pembayaran", PAYMENT_METHODS, horizontal=True, disabled=bool(existing_pending), key="loan_payment_method")
             if pay_method == "QRIS Kampus":
                 ref_suffix = str(borrower_nim).strip()[-4:] or "0001"
                 render_qris_card(f"QRIS-RK-{selected_kode}-{ref_suffix}", total_fee, settings["campus_name"])
@@ -438,18 +453,32 @@ def render_pinjam(inventory, settings):
             proof_file = st.file_uploader(
                 "Unggah bukti transfer / QRIS (SS atau PDF)",
                 type=["png", "jpg", "jpeg", "webp", "pdf"],
+                disabled=bool(existing_pending),
                 key="loan_proof_file",
             )
             proof_note = st.text_input(
                 "Catatan / No. Referensi Transfer (opsional bila sudah unggah gambar)",
                 placeholder="Contoh: Transfer BCA a.n. Nadia / Ref #8821",
+                disabled=bool(existing_pending),
                 key="loan_proof_note",
             )
 
         with pay_r:
             render_payment_summary_box(str(sel_row["nama"]), int(borrower_qty), dur_display, bill_days, fee_rate, total_fee)
-            btn_label = "Kirim Pengajuan (Bayar di Loket)" if pay_method == "Tunai di Loket" else "Kirim Pengajuan & Bukti Bayar"
-            submit_loan = st.button(btn_label, type="primary", icon=":material/send:", width="stretch", key="submit_loan_btn")
+            if existing_pending:
+                btn_label = "Sudah Diajukan · Menunggu Admin"
+            elif pay_method == "Tunai di Loket":
+                btn_label = "Kirim Pengajuan (Bayar di Loket)"
+            else:
+                btn_label = "Kirim Pengajuan & Bukti Bayar"
+            submit_loan = st.button(
+                btn_label,
+                type="primary",
+                icon=":material/hourglass_top:" if existing_pending else ":material/send:",
+                disabled=bool(existing_pending),
+                width="stretch",
+                key="submit_loan_btn",
+            )
 
         if submit_loan:
             try:
@@ -620,28 +649,48 @@ def _render_unpaid_bills_tab(unpaid_df, settings):
             else:
                 st.info(_payment_instruction(bill_method, due_amt, str(b_row["kode_barang"]), str(b_row["nim"])), icon=":material/account_balance:")
         with u2:
-            bill_file = st.file_uploader("Unggah bukti pelunasan", type=["png", "jpg", "jpeg", "webp", "pdf"], key="bill_proof_file")
-            bill_note = st.text_input("Catatan / No. Referensi", placeholder="Contoh: Pelunasan QRIS #9012", key="bill_proof_note")
-            if st.button("Kirim Bukti Pelunasan", type="primary", icon=":material/upload_file:", width="stretch", key="submit_bill_proof_btn"):
-                try:
-                    b_note = bill_note.strip()
-                    if bill_file is None and not b_note:
-                        raise ValueError("Mohon unggah bukti pelunasan atau isi nomor referensi transfer.")
-                    b_val = b_note
-                    if bill_file is not None:
-                        saved_b = save_payment_proof(bill_file, bill_tid)
-                        b_val = f"{saved_b} | {b_note}" if b_note else saved_b
-                    submit_payment_proof(DATA, bill_tid, bill_method, b_val)
-                    set_popup(
-                        True,
-                        "Bukti Pembayaran Berhasil Dikirim",
-                        f"Bukti pelunasan untuk transaksi **{bill_tid}** berhasil dikirim.",
-                        f"Metode: {bill_method} · Menunggu verifikasi pembayaran oleh admin.",
-                    )
-                    st.rerun()
-                except ValueError as err:
-                    set_popup(False, "Bukti Pembayaran Gagal Dikirim", str(err))
-                    st.rerun()
+            already_submitted = (
+                str(b_row["status_bayar"]) == "Menunggu Konfirmasi"
+                and bool(str(b_row.get("bukti_bayar", "")).strip())
+            )
+            if already_submitted:
+                st.info(
+                    f"Bukti pembayaran untuk **{bill_tid}** sudah terkirim dan sedang **Menunggu Verifikasi Admin**. "
+                    "Anda tidak perlu mengirim ulang kecuali admin menandai Belum Lunas.",
+                    icon=":material/hourglass_top:",
+                )
+                render_payment_proof_preview(b_row.get("bukti_bayar", ""), key_prefix=f"user_bill_{bill_tid}")
+                st.button(
+                    "Bukti Sudah Terkirim · Menunggu Admin",
+                    type="secondary",
+                    icon=":material/hourglass_top:",
+                    disabled=True,
+                    width="stretch",
+                    key="submit_bill_proof_btn",
+                )
+            else:
+                bill_file = st.file_uploader("Unggah bukti pelunasan", type=["png", "jpg", "jpeg", "webp", "pdf"], key="bill_proof_file")
+                bill_note = st.text_input("Catatan / No. Referensi", placeholder="Contoh: Pelunasan QRIS #9012", key="bill_proof_note")
+                if st.button("Kirim Bukti Pelunasan", type="primary", icon=":material/upload_file:", width="stretch", key="submit_bill_proof_btn"):
+                    try:
+                        b_note = bill_note.strip()
+                        if bill_file is None and not b_note:
+                            raise ValueError("Mohon unggah bukti pelunasan atau isi nomor referensi transfer.")
+                        b_val = b_note
+                        if bill_file is not None:
+                            saved_b = save_payment_proof(bill_file, bill_tid)
+                            b_val = f"{saved_b} | {b_note}" if b_note else saved_b
+                        submit_payment_proof(DATA, bill_tid, bill_method, b_val)
+                        set_popup(
+                            True,
+                            "Bukti Pembayaran Berhasil Dikirim",
+                            f"Bukti pelunasan untuk transaksi **{bill_tid}** berhasil dikirim.",
+                            f"Metode: {bill_method} · Menunggu verifikasi pembayaran oleh admin.",
+                        )
+                        st.rerun()
+                    except ValueError as err:
+                        set_popup(False, "Bukti Pembayaran Gagal Dikirim", str(err))
+                        st.rerun()
 
 
 def _render_history_status_tab(scoped_df, is_user_only=True):

@@ -654,6 +654,32 @@ def calculate_loan_fee(folder, jumlah, durasi_hari):
     return max(1, int(jumlah)) * max(1, int(durasi_hari)) * fee_rate
 
 
+def get_pending_loan_for_user_item(folder, nim, kode):
+    """Cek apakah NIM tertentu sudah memiliki pengajuan 'Menunggu Persetujuan' untuk item yang sama."""
+    nim_clean = str(nim or "").strip()
+    kode_clean = str(kode or "").strip().upper()
+    if not nim_clean or not kode_clean:
+        return None
+    trx = load_transactions(folder)
+    if trx.empty:
+        return None
+    matches = trx[
+        (trx["nim"].astype(str).str.strip() == nim_clean)
+        & (trx["kode_barang"].astype(str).str.strip().str.upper() == kode_clean)
+        & (trx["status"] == "Menunggu Persetujuan")
+    ]
+    if matches.empty:
+        return None
+    row = matches.iloc[-1]
+    return {
+        "id_transaksi": str(row["id_transaksi"]),
+        "nama_item": str(row["nama_item"]),
+        "tanggal_pinjam": str(row["tanggal_pinjam"]),
+        "jatuh_tempo": str(row["jatuh_tempo"]),
+        "status_bayar": str(row["status_bayar"]),
+    }
+
+
 def create_loan(folder, nama, nim, kode, jumlah, lama, tgl_mulai, tgl_selesai=None, keperluan="", metode_bayar="QRIS Kampus", biaya_pinjam=None, auto_approve=False, bukti_bayar=""):
     nama_clean = str(nama).strip()
     nim_clean = str(nim).strip()
@@ -686,6 +712,12 @@ def create_loan(folder, nama, nim, kode, jumlah, lama, tgl_mulai, tgl_selesai=No
         raise ValueError("Jumlah minimal 1.")
     if int(jumlah) > stock:
         raise ValueError(f"Stok tidak cukup. Tersedia {stock} unit.")
+
+    existing_pending = get_pending_loan_for_user_item(folder, nim_clean, kode)
+    if existing_pending and not auto_approve:
+        raise ValueError(
+            f"Pengajuan untuk item ini sudah tercatat ({existing_pending['id_transaksi']}) dan masih menunggu persetujuan admin. Tidak dapat mengajukan lebih dari sekali."
+        )
 
     trx = load_transactions(folder)
     next_num = 1
@@ -766,16 +798,21 @@ def reject_loan(folder, tid):
 
 
 def submit_payment_proof(folder, tid, metode_bayar, bukti_bayar=""):
-    """User mengirim bukti pelunasan untuk tagihan transaksi yang belum lunas."""
+    """User mengirim bukti pelunasan untuk tagihan transaksi yang belum lunas (maksimal 1x saat menunggu verifikasi)."""
     trx = load_transactions(folder)
     idx = _find_tx_index(trx, tid)
+    cur_pay_status = str(trx.loc[idx, "status_bayar"])
+    cur_proof = str(trx.loc[idx, "bukti_bayar"]).strip()
+    if cur_pay_status == "Lunas":
+        raise ValueError("Transaksi ini sudah berstatus Lunas.")
+    if cur_pay_status == "Menunggu Konfirmasi" and cur_proof:
+        raise ValueError("Bukti pembayaran untuk transaksi ini sudah terkirim dan sedang menunggu verifikasi admin. Tidak perlu mengirim ulang.")
     proof_clean = str(bukti_bayar or "").strip()
     if not proof_clean:
         raise ValueError("Mohon unggah bukti pembayaran atau isi nomor referensi transfer.")
     trx.loc[idx, "metode_bayar"] = str(metode_bayar or "QRIS Kampus").strip()
     trx.loc[idx, "bukti_bayar"] = proof_clean
-    if trx.loc[idx, "status_bayar"] != "Lunas":
-        trx.loc[idx, "status_bayar"] = "Menunggu Konfirmasi"
+    trx.loc[idx, "status_bayar"] = "Menunggu Konfirmasi"
     save_transactions(folder, trx)
 
 
