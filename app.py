@@ -135,7 +135,12 @@ def main():
         admin_attention_cnt = 0
         if st.session_state.auth_role == "admin" and len(transactions):
             pending_cnt = int((transactions["status"] == "Menunggu Persetujuan").sum())
-            pay_verify_cnt = int(((transactions["status"] == "Dipinjam") & (transactions["status_bayar"] == "Menunggu Konfirmasi")).sum())
+            pay_verify_cnt = int(
+                (
+                    (~transactions["status"].isin(["Menunggu Persetujuan", "Ditolak"]))
+                    & (transactions["status_bayar"] == "Menunggu Konfirmasi")
+                ).sum()
+            )
             admin_attention_cnt = pending_cnt + pay_verify_cnt
 
         render_topbar(pages, admin_attention_cnt=admin_attention_cnt)

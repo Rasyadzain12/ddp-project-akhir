@@ -199,7 +199,7 @@ def save_payment_proof(uploaded_file, tag="BUKTI"):
     return str(target.relative_to(DATA)).replace("\\", "/")
 
 
-def render_payment_proof_preview(bukti_val):
+def render_payment_proof_preview(bukti_val, key_prefix="proof"):
     """Tampilkan pratinjau bukti transfer/QRIS (gambar, PDF, atau catatan referensi)."""
     val = str(bukti_val or "").strip()
     if not val:
@@ -221,6 +221,7 @@ def render_payment_proof_preview(bukti_val):
                 data=candidate.read_bytes(),
                 file_name=candidate.name,
                 icon=":material/download:",
+                key=f"dl_{key_prefix}_{candidate.name}",
             )
         if note:
             st.caption(f"Catatan referensi: **{note}**")
