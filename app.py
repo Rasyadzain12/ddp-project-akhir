@@ -1,5 +1,6 @@
 """Titik masuk utama aplikasi RuangKampus (100% Python + Streamlit)."""
 
+import importlib
 import sys
 from datetime import date, timedelta
 from pathlib import Path
@@ -8,6 +9,14 @@ import streamlit as st
 ROOT_DIR = Path(__file__).resolve().parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
+
+# Pastikan hot-reload Streamlit Cloud memuat ulang modul bila cache sys.modules masih versi lama
+_stale_logic = "modul.logic" in sys.modules and not hasattr(sys.modules["modul.logic"], "get_pending_loan_for_user_item")
+_stale_helpers = "modul.helpers" in sys.modules and not hasattr(sys.modules["modul.helpers"], "show_app_popup_dialog")
+if _stale_logic or _stale_helpers:
+    for _mod_name in ("modul.logic", "modul.helpers", "modul.auth", "modul.user", "modul.admin", "modul"):
+        if _mod_name in sys.modules:
+            importlib.reload(sys.modules[_mod_name])
 
 from modul import (
     render_admin,
