@@ -46,10 +46,24 @@ def go_to(page, kode=None, category=None, search=None, avail=None):
         st.session_state.selected_kode = kode
     if category is not None:
         st.session_state.catalog_category = category
+        st.session_state["cat_filter_box"] = category
     if search is not None:
         st.session_state.catalog_search = search
+        st.session_state["cat_search_box"] = search
     if avail is not None:
         st.session_state.catalog_avail = avail
+        st.session_state["cat_avail_box"] = avail
+
+
+def reset_catalog_filters():
+    """Kembalikan seluruh filter katalog ke nilai awal."""
+    st.session_state.catalog_search = ""
+    st.session_state.catalog_category = "Semua"
+    st.session_state.catalog_avail = "Semua Item"
+    st.session_state["cat_search_box"] = ""
+    st.session_state["cat_filter_box"] = "Semua"
+    st.session_state["cat_avail_box"] = "Semua Item"
+    st.session_state["cat_sort_box"] = "Stok Terbanyak"
 
 
 def login_session(role, user=None, page="Beranda"):
@@ -328,6 +342,18 @@ def section_header(title, subtitle="", eyebrow="RUANGKAMPUS"):
     st.subheader(title)
     if subtitle:
         st.caption(subtitle)
+
+
+def render_flow_steps(steps, current_idx=0):
+    """Tampilkan indikator alur langkah secara horizontal murni dengan widget native."""
+    cols = st.columns(max(1, len(steps)))
+    for i, (col, label) in enumerate(zip(cols, steps)):
+        if i < current_idx:
+            col.badge(f"{i + 1}. {label}", icon=":material/check_circle:", color="green")
+        elif i == current_idx:
+            col.badge(f"{i + 1}. {label}", icon=":material/radio_button_checked:", color="orange")
+        else:
+            col.badge(f"{i + 1}. {label}", icon=":material/radio_button_unchecked:", color="gray")
 
 
 def render_arch_kpi_strip(items):

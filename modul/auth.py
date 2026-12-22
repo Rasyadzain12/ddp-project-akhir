@@ -13,46 +13,44 @@ def _render_showcase(inventory, categories, settings):
         st.markdown("## **Ruang Kampus Lebih Teratur.**")
         st.write(
             "Pinjam buku referensi, alat praktikum, dan ruang kegiatan dalam satu portal modern "
-            "dengan kalender interaktif, upload bukti bayar QRIS, serta persetujuan admin."
+            "dengan jadwal fleksibel, bukti bayar QRIS, serta persetujuan admin yang transparan."
         )
         k1, k2, k3 = st.columns(3)
         k1.metric("Jenis Fasilitas", f"{total_types}+")
         k2.metric("Unit Siap", total_units)
         k3.metric("Kategori Aktif", len(categories))
+        st.caption("Alur singkat: **1. Pilih fasilitas** → **2. Atur jadwal & unggah bukti bayar** → **3. Verifikasi admin & gunakan**")
 
 
-def _render_login_tab():
-    role_choice = st.radio(
-        "Masuk sebagai",
-        ["User (Mahasiswa / Dosen)", "Admin (Pengelola)"],
-        horizontal=True,
-        key="auth_role_selector",
-    )
+def _render_user_login_tab():
+    st.caption("Masuk sebagai mahasiswa atau dosen untuk menjelajahi katalog, mengajukan pinjam, dan memantau tagihan.")
+    with st.form("unified_user_login_form", border=False):
+        ident = st.text_input("Username atau NIM", placeholder="Contoh: nadia atau 0110223011", key="login_user_ident")
+        pw_user = st.text_input("Kata sandi", type="password", placeholder="Masukkan kata sandi...", key="login_user_pw")
+        if st.form_submit_button("Masuk sebagai User", type="primary", icon=":material/arrow_forward:", width="stretch"):
+            user = verify_user_login(DATA, ident, pw_user)
+            if user:
+                login_session("user", user, page="Beranda")
+                st.toast(f"Selamat datang, {user['nama']}!", icon=":material/check_circle:")
+                st.rerun()
+            st.error("Username/NIM atau kata sandi tidak sesuai.")
 
-    if role_choice == "User (Mahasiswa / Dosen)":
-        with st.form("unified_user_login_form", border=False):
-            ident = st.text_input("Username atau NIM", placeholder="Contoh: nadia atau 0110223011", key="login_user_ident")
-            pw_user = st.text_input("Kata sandi", type="password", placeholder="Masukkan kata sandi...", key="login_user_pw")
-            if st.form_submit_button("Masuk sebagai User", type="primary", icon=":material/arrow_forward:", width="stretch"):
-                user = verify_user_login(DATA, ident, pw_user)
-                if user:
-                    login_session("user", user, page="Beranda")
-                    st.toast(f"Selamat datang, {user['nama']}!", icon=":material/check_circle:")
-                    st.rerun()
-                st.error("Username/NIM atau kata sandi tidak sesuai.")
-    else:
-        with st.form("unified_admin_login_form", border=False):
-            st.text_input("Akun pengelola", value="Administrator", disabled=True, key="login_admin_label")
-            pw_admin = st.text_input("Kata sandi admin", type="password", placeholder="Masukkan kata sandi admin...", key="login_admin_pw")
-            if st.form_submit_button("Masuk sebagai Admin", type="primary", icon=":material/admin_panel_settings:", width="stretch"):
-                if verify_admin_password(DATA, pw_admin):
-                    login_session("admin", None, page="Admin")
-                    st.toast("Login Administrator berhasil.", icon=":material/verified_user:")
-                    st.rerun()
-                st.error("Kata sandi admin tidak sesuai.")
+
+def _render_admin_login_tab():
+    st.caption("Buka akses pengelola untuk menyetujui peminjaman, memverifikasi pembayaran QRIS/transfer, mengelola fasilitas, dan mengatur akun.")
+    with st.form("unified_admin_login_form", border=False):
+        st.text_input("Peran akses", value="Administrator (Pengelola Kampus)", disabled=True, key="login_admin_label")
+        pw_admin = st.text_input("Kata sandi admin", type="password", placeholder="Masukkan kata sandi admin...", key="login_admin_pw")
+        if st.form_submit_button("Buka Panel Admin", type="primary", icon=":material/admin_panel_settings:", width="stretch"):
+            if verify_admin_password(DATA, pw_admin):
+                login_session("admin", None, page="Admin")
+                st.toast("Akses Administrator berhasil dibuka.", icon=":material/verified_user:")
+                st.rerun()
+            st.error("Kata sandi admin tidak sesuai.")
 
 
 def _render_register_tab():
+    st.caption("Belum punya akun? Buat akun peminjam baru dan langsung masuk ke beranda.")
     with st.form("unified_user_register_form", border=False):
         r1, r2 = st.columns(2)
         reg_nama = r1.text_input("Nama lengkap", placeholder="Nama sesuai KTM", key="reg_nama")
@@ -78,7 +76,7 @@ def _render_register_tab():
 
 
 def render_auth_portal(inventory, categories, settings):
-    """Tampilkan portal login terpadu untuk User & Admin serta pendaftaran akun baru."""
+    """Tampilkan portal login terpadu untuk User, pembukaan Akses Admin, serta pendaftaran akun baru."""
     h1, h2 = st.columns([3, 1], vertical_alignment="center")
     h1.markdown(f"### **RK · RUANG KAMPUS** — {settings['campus_name']}")
     h2.badge("Portal Layanan Terpadu", icon=":material/shield:", color="green")
@@ -92,16 +90,22 @@ def render_auth_portal(inventory, categories, settings):
         with st.container(border=True):
             st.caption("AKSES PORTAL")
             st.subheader("Masuk atau Daftar")
-            st.caption("Pilih peran User / Admin atau buat akun baru dalam hitungan detik.")
+            st.caption("Pilih tab sesuai peran Anda untuk membuka akses User, Panel Admin, atau mendaftar akun baru.")
 
-            tab_login, tab_reg = st.tabs([":material/person: Masuk (User / Admin)", ":material/person_add: Buat Akun Baru"])
-            with tab_login:
-                _render_login_tab()
+            tab_user, tab_admin, tab_reg = st.tabs([
+                ":material/person: Masuk User",
+                ":material/admin_panel_settings: Akses Admin",
+                ":material/person_add: Daftar Akun",
+            ])
+            with tab_user:
+                _render_user_login_tab()
+            with tab_admin:
+                _render_admin_login_tab()
             with tab_reg:
                 _render_register_tab()
 
             with st.expander("Akun demo untuk uji coba cepat", expanded=False):
                 st.markdown(
                     "- **User Demo**: username `nadia` (atau NIM `0110223011`), sandi `user123`\n"
-                    "- **Admin Demo**: sandi `admin123` *(bisa diubah di menu Pengaturan Admin)*"
+                    "- **Admin Demo**: sandi `admin123` *(bisa diubah di tab Pengaturan & Akses Admin)*"
                 )

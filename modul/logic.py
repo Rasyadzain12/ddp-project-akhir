@@ -256,6 +256,34 @@ def verify_user_login(folder, identifier, password):
     return None
 
 
+def reset_user_password(folder, username, new_password):
+    """Admin mengatur ulang kata sandi akun user terdaftar."""
+    uname = str(username).strip().lower()
+    pw = str(new_password).strip()
+    if len(pw) < 4:
+        raise ValueError("Kata sandi baru minimal 4 karakter.")
+    users = load_users(folder)
+    matches = users.index[users["username"].str.lower() == uname]
+    if not len(matches):
+        raise ValueError("Akun user tidak ditemukan.")
+    users.loc[matches[0], "password_hash"] = _hash_password(pw)
+    save_users(folder, users)
+
+
+def delete_user_account(folder, username):
+    """Hapus akun user bila tidak memiliki peminjaman aktif atau menunggu persetujuan."""
+    uname = str(username).strip().lower()
+    users = load_users(folder)
+    matches = users.index[users["username"].str.lower() == uname]
+    if not len(matches):
+        raise ValueError("Akun user tidak ditemukan.")
+    nim_val = str(users.loc[matches[0], "nim"]).strip()
+    trx = load_transactions(folder)
+    if len(trx) and ((trx["nim"].astype(str) == nim_val) & (trx["status"].isin(["Dipinjam", "Menunggu Persetujuan"]))).any():
+        raise ValueError("Akun masih memiliki peminjaman aktif atau pengajuan yang menunggu persetujuan.")
+    save_users(folder, users.drop(index=matches[0]).reset_index(drop=True))
+
+
 def _load_sessions_map(folder):
     path = Path(folder) / "sessions.json"
     if not path.exists():
@@ -847,8 +875,8 @@ def enrich_transactions_status(trx, fine_per_day, ref_date=None):
     return df
 
 
-def filter_transactions(df, status="Semua", query="", category="Semua", date_range=None):
-    """Saring tabel transaksi berdasarkan tanggal, kategori, status, dan kata kunci."""
+def filter_transactions(df, status="Semua", query="", category="Semua", date_range=None, payment_status="Semua", payment_method="Semua"):
+    """Saring tabel transaksi berdasarkan tanggal, kategori, status pinjam, status bayar, metode, dan kata kunci."""
     out = df.copy()
     if date_range and len(date_range) == 2:
         parsed = pd.to_datetime(out["tanggal_pinjam"], errors="coerce").dt.date
@@ -859,6 +887,13 @@ def filter_transactions(df, status="Semua", query="", category="Semua", date_ran
         out = out[(out["status"] == "Dipinjam") & (out["hari_terlambat"] > 0)]
     elif status != "Semua":
         out = out[out["status"] == status]
+    if payment_status != "Semua" and "status_bayar" in out.columns:
+        if payment_status == "Belum Lunas (Semua)":
+            out = out[out["status_bayar"] != "Lunas"]
+        else:
+            out = out[out["status_bayar"] == payment_status]
+    if payment_method != "Semua" and "metode_bayar" in out.columns:
+        out = out[out["metode_bayar"] == payment_method]
 
     q = query.strip().lower()
     if q and len(out):

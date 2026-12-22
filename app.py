@@ -71,11 +71,13 @@ def init_state():
 
     if st.session_state.admin_ok and st.session_state.auth_role is None:
         st.session_state.auth_role = "admin"
+    if st.session_state.auth_role == "admin":
+        st.session_state.admin_ok = True
 
     restore_session_from_url()
 
 
-def render_topbar(pages):
+def render_topbar(pages, admin_attention_cnt=0):
     """Tampilkan logo, menu navigasi atas, profil aktif, dan tombol keluar."""
     role = st.session_state.get("auth_role")
     user = st.session_state.get("auth_user") or {}
@@ -83,7 +85,7 @@ def render_topbar(pages):
     display_name = "Administrator" if is_admin else user.get("nama", "User")
     role_tag = "Admin" if is_admin else user.get("nim", "User")
 
-    nav_left, nav_center, nav_right = st.columns([2.0, 4.8, 2.8], vertical_alignment="center")
+    nav_left, nav_center, nav_right = st.columns([2.0, 5.0, 2.8], vertical_alignment="center")
     with nav_left:
         render_brand_logo()
 
@@ -91,7 +93,8 @@ def render_topbar(pages):
         with st.container(horizontal=True, horizontal_alignment="center"):
             for p in pages:
                 btn_type = "primary" if st.session_state.page == p else "secondary"
-                if st.button(p, key=f"topnav_{p}", type=btn_type):
+                btn_label = f"Admin ({admin_attention_cnt})" if (p == "Admin" and admin_attention_cnt > 0) else p
+                if st.button(btn_label, key=f"topnav_{p}", type=btn_type):
                     go_to(p)
                     st.rerun()
 
@@ -129,7 +132,13 @@ def main():
             DATA, sid, page=st.session_state.page, selected_kode=st.session_state.selected_kode
         )
 
-        render_topbar(pages)
+        admin_attention_cnt = 0
+        if st.session_state.auth_role == "admin" and len(transactions):
+            pending_cnt = int((transactions["status"] == "Menunggu Persetujuan").sum())
+            pay_verify_cnt = int(((transactions["status"] == "Dipinjam") & (transactions["status_bayar"] == "Menunggu Konfirmasi")).sum())
+            admin_attention_cnt = pending_cnt + pay_verify_cnt
+
+        render_topbar(pages, admin_attention_cnt=admin_attention_cnt)
         st.divider()
 
         halaman = st.session_state.page

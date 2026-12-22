@@ -8,10 +8,12 @@ from modul.helpers import (
     go_to,
     hero_photo_path,
     render_arch_kpi_strip,
+    render_flow_steps,
     render_item_card,
     render_item_spotlight,
     render_payment_summary_box,
     render_qris_card,
+    reset_catalog_filters,
     resolve_item_image_path,
     save_payment_proof,
     section_header,
@@ -23,6 +25,7 @@ from modul.logic import (
     calculate_loan_fee,
     create_loan,
     enrich_transactions_status,
+    filter_transactions,
     get_item_booked_dates,
     money,
     return_loan,
@@ -112,9 +115,18 @@ def _render_bento_summary(inventory, transactions, settings):
             st.divider()
             st.markdown("**Pantau Pengajuan, Tagihan & Pengembalian**")
             st.caption("Cek status persetujuan admin, unggah bukti pelunasan, atau kembalikan barang tepat waktu.")
-            if st.button("Buka Pengembalian & Tagihan", key="home_open_return_btn", type="primary", icon=":material/assignment_return:", width="stretch"):
-                go_to("Pengembalian")
-                st.rerun()
+            if st.session_state.get("auth_role") == "admin":
+                q_a, q_b = st.columns(2)
+                if q_a.button("Pengembalian", key="home_open_return_btn", type="secondary", icon=":material/assignment_return:", width="stretch"):
+                    go_to("Pengembalian")
+                    st.rerun()
+                if q_b.button("Buka Panel Admin", key="home_open_admin_btn", type="primary", icon=":material/admin_panel_settings:", width="stretch"):
+                    go_to("Admin")
+                    st.rerun()
+            else:
+                if st.button("Buka Pengembalian & Tagihan", key="home_open_return_btn", type="primary", icon=":material/assignment_return:", width="stretch"):
+                    go_to("Pengembalian")
+                    st.rerun()
 
 
 def _render_search_dock(categories):
@@ -165,21 +177,34 @@ def render_beranda(inventory, transactions, categories, settings):
 # 2. HALAMAN KATALOG (CARI & PILIH FASILITAS)
 # =============================================================================
 def _filter_catalog(inventory, categories):
+    cat_opts = ["Semua"] + categories
+    avail_opts = ["Semua Item", "Tersedia Saja", "Stok Habis / Perawatan"]
+    sort_opts = ["Stok Terbanyak", "Nama A-Z", "Kode"]
+
+    if "cat_search_box" not in st.session_state:
+        st.session_state["cat_search_box"] = st.session_state.catalog_search
+    if "cat_filter_box" not in st.session_state or st.session_state["cat_filter_box"] not in cat_opts:
+        st.session_state["cat_filter_box"] = (
+            st.session_state.catalog_category if st.session_state.catalog_category in cat_opts else "Semua"
+        )
+    if "cat_avail_box" not in st.session_state or st.session_state["cat_avail_box"] not in avail_opts:
+        st.session_state["cat_avail_box"] = (
+            st.session_state.catalog_avail if st.session_state.catalog_avail in avail_opts else "Semua Item"
+        )
+    if "cat_sort_box" not in st.session_state or st.session_state["cat_sort_box"] not in sort_opts:
+        st.session_state["cat_sort_box"] = "Stok Terbanyak"
+
     with st.container(border=True):
-        f1, f2, f3, f4 = st.columns([2.2, 1.5, 1.3, 1.1], vertical_alignment="bottom")
+        f1, f2, f3, f4, f5 = st.columns([2.2, 1.4, 1.4, 1.2, 0.85], vertical_alignment="bottom")
         search_val = f1.text_input(
             "Cari item, kode, atau lokasi",
-            value=st.session_state.catalog_search,
             placeholder="Contoh: Arduino, Basis Data, Gedung A...",
             key="cat_search_box",
         )
-        cat_opts = ["Semua"] + categories
-        cat_idx = cat_opts.index(st.session_state.catalog_category) if st.session_state.catalog_category in cat_opts else 0
-        cat_val = f2.selectbox("Kategori", cat_opts, index=cat_idx, key="cat_filter_box")
-        avail_opts = ["Semua Item", "Tersedia Saja"]
-        avail_idx = avail_opts.index(st.session_state.catalog_avail) if st.session_state.catalog_avail in avail_opts else 0
-        avail_val = f3.selectbox("Ketersediaan", avail_opts, index=avail_idx, key="cat_avail_box")
-        sort_val = f4.selectbox("Urutkan", ["Stok Terbanyak", "Nama A-Z", "Kode"], key="cat_sort_box")
+        cat_val = f2.selectbox("Kategori", cat_opts, key="cat_filter_box")
+        avail_val = f3.selectbox("Ketersediaan", avail_opts, key="cat_avail_box")
+        sort_val = f4.selectbox("Urutkan", sort_opts, key="cat_sort_box")
+        f5.button("Reset", icon=":material/restart_alt:", width="stretch", key="cat_reset_btn", on_click=reset_catalog_filters)
 
         st.session_state.catalog_search = search_val
         st.session_state.catalog_category = cat_val
@@ -198,6 +223,8 @@ def _filter_catalog(inventory, categories):
         shown = shown[shown["kategori"] == cat_val]
     if avail_val == "Tersedia Saja":
         shown = shown[(shown["stok"] > 0) & (shown["kondisi"] != "Maintenance")]
+    elif avail_val == "Stok Habis / Perawatan":
+        shown = shown[(shown["stok"] <= 0) | (shown["kondisi"] == "Maintenance")]
 
     if sort_val == "Stok Terbanyak":
         return shown.sort_values("stok", ascending=False)
@@ -213,8 +240,11 @@ def render_katalog(inventory, categories, settings):
         "Jelajahi ketersediaan buku, alat lab, dan ruangan. Klik 'Pinjam fasilitas ini' untuk lanjut ke halaman pengajuan & pembayaran.",
         eyebrow="KOLEKSI KAMPUS",
     )
+    render_flow_steps(["Pilih Fasilitas", "Atur Tanggal & Data", "Bayar & Unggah Bukti", "Verifikasi Admin"], current_idx=0)
+    st.markdown("")
+
     shown = _filter_catalog(inventory, categories)
-    ready_cnt = int((shown["stok"] > 0).sum()) if len(shown) else 0
+    ready_cnt = int(((shown["stok"] > 0) & (shown["kondisi"] != "Maintenance")).sum()) if len(shown) else 0
     render_arch_kpi_strip([
         ("DITAMPILKAN", f"{len(shown)} dari {len(inventory)}", "Item sesuai filter"),
         ("SIAP PINJAM", ready_cnt, "Item stok tersedia"),
@@ -224,6 +254,7 @@ def render_katalog(inventory, categories, settings):
 
     if shown.empty:
         st.info("Tidak ada fasilitas yang cocok dengan filter pencarian.", icon=":material/search_off:")
+        st.button("Tampilkan semua fasilitas", icon=":material/restart_alt:", key="cat_empty_reset_btn", on_click=reset_catalog_filters)
         return
 
     grid_items = list(shown.iterrows())
@@ -262,7 +293,7 @@ def _render_receipt_banner(settings):
             f"Status Bayar : {rc.get('status_bayar', 'Menunggu Konfirmasi')}\n"
             f"Tarif Denda  : {money(fine_per_day)}/hari keterlambatan\n"
         )
-        c1, c2 = st.columns([3, 1], vertical_alignment="center")
+        c1, c2, c3 = st.columns([2.6, 1.1, 1.2], vertical_alignment="center")
         c1.caption(
             f"Peminjam: **{rc['nama']}** · Item: **{rc['nama_item']}** ({rc['jumlah']} unit) · "
             f"Total: **{money(rc.get('biaya_pinjam', 0))}** ({rc.get('metode_bayar', '-')})"
@@ -276,6 +307,9 @@ def _render_receipt_banner(settings):
             width="stretch",
             key="download_receipt_btn",
         )
+        if c3.button("Pantau Status", type="primary", icon=":material/arrow_forward:", width="stretch", key="receipt_to_return_btn"):
+            go_to("Pengembalian")
+            st.rerun()
 
 
 def _payment_instruction(method, total_fee, kode, nim):
@@ -299,6 +333,10 @@ def render_pinjam(inventory, settings):
         if st.button("Kembali ke Katalog", icon=":material/arrow_back:", width="stretch", key="back_to_catalog_btn"):
             go_to("Katalog")
             st.rerun()
+
+    step_idx = 3 if st.session_state.last_receipt else 1
+    render_flow_steps(["Pilih Fasilitas", "Atur Tanggal & Data", "Bayar & Unggah Bukti", "Verifikasi Admin"], current_idx=step_idx)
+    st.markdown("")
 
     _render_receipt_banner(settings)
 
@@ -435,103 +473,24 @@ def render_pinjam(inventory, settings):
 # =============================================================================
 # 4. HALAMAN PENGEMBALIAN, TAGIHAN & DENDA
 # =============================================================================
-def render_pengembalian(transactions, settings):
-    """Halaman pengembalian fasilitas, tagihan pelunasan user, dan denda otomatis."""
-    section_header(
-        "Pengembalian fasilitas & penyelesaian transaksi",
-        "Pilih transaksi aktif untuk mengembalikan stok dan menghitung denda keterlambatan secara otomatis.",
-    )
-    fine_per_day = int(settings["fine_per_day"])
-    enriched = enrich_transactions_status(transactions, fine_per_day)
-    active = enriched[enriched["status"] == "Dipinjam"] if len(enriched) else enriched
-
-    user = st.session_state.get("auth_user")
-    if st.session_state.get("auth_role") == "user" and user and len(active):
-        scope = st.radio("Tampilkan transaksi", ["Semua Aktif", "Pinjaman Saya"], horizontal=True, key="return_scope_filter")
-        if scope == "Pinjaman Saya":
-            active = active[active["nim"].astype(str) == str(user["nim"])]
-
-    overdue_cnt = int((active["hari_terlambat"] > 0).sum()) if len(active) else 0
-
-    render_arch_kpi_strip([
-        ("PEMINJAMAN AKTIF", len(active), "Transaksi berjalan"),
-        ("DALAM TENGGAT", len(active) - overdue_cnt, "Masih tepat waktu"),
-        ("MELEWATI TENGGAT", overdue_cnt, "Perlu pengembalian"),
-        ("TARIF DENDA", f"{money(fine_per_day)}/h", "Denda keterlambatan"),
-    ])
-    st.markdown("")
-
-    unpaid_df = enriched[(enriched["status"] == "Dipinjam") & (enriched["status_bayar"] != "Lunas")] if len(enriched) else enriched
-    if st.session_state.get("auth_role") == "user" and user and len(unpaid_df):
-        unpaid_df = unpaid_df[unpaid_df["nim"].astype(str) == str(user["nim"])]
-
-    if len(unpaid_df):
-        with st.container(border=True):
-            st.warning(
-                f"Anda memiliki **{len(unpaid_df)}** tagihan peminjaman yang sudah disetujui namun belum lunas. Kirim bukti pelunasan agar admin dapat mengonfirmasi.",
-                icon=":material/payments:",
-            )
-            bill_labels = {
-                r["id_transaksi"]: f"{r['id_transaksi']} — {r['nama_item']} · Tagihan {money(r['biaya_pinjam'])} ({r['status_bayar']})"
-                for _, r in unpaid_df.iterrows()
-            }
-            u1, u2 = st.columns([1.2, 1.0], gap="medium")
-            with u1:
-                bill_tid = st.selectbox("Pilih tagihan yang akan dilunasi", unpaid_df["id_transaksi"].tolist(), format_func=bill_labels.get, key="bill_tid_select")
-                b_row = unpaid_df.loc[unpaid_df["id_transaksi"] == bill_tid].iloc[0]
-                bill_method = st.radio("Metode pelunasan", ["QRIS Kampus", "Transfer Bank"], horizontal=True, key="bill_pay_method")
-                if bill_method == "QRIS Kampus":
-                    ref_suffix = str(b_row["nim"]).strip()[-4:] or "0001"
-                    render_qris_card(f"QRIS-RK-{b_row['kode_barang']}-{ref_suffix}", int(b_row["biaya_pinjam"]), settings["campus_name"])
-                else:
-                    st.info(_payment_instruction(bill_method, int(b_row["biaya_pinjam"]), str(b_row["kode_barang"]), str(b_row["nim"])), icon=":material/account_balance:")
-            with u2:
-                bill_file = st.file_uploader("Unggah bukti pelunasan", type=["png", "jpg", "jpeg", "webp", "pdf"], key="bill_proof_file")
-                bill_note = st.text_input("Catatan / No. Referensi", placeholder="Contoh: Pelunasan QRIS #9012", key="bill_proof_note")
-                if st.button("Kirim Bukti Pelunasan", type="primary", icon=":material/upload_file:", width="stretch", key="submit_bill_proof_btn"):
-                    try:
-                        b_note = bill_note.strip()
-                        if bill_file is None and not b_note:
-                            raise ValueError("Mohon unggah bukti pelunasan atau isi nomor referensi transfer.")
-                        b_val = b_note
-                        if bill_file is not None:
-                            saved_b = save_payment_proof(bill_file, bill_tid)
-                            b_val = f"{saved_b} | {b_note}" if b_note else saved_b
-                        submit_payment_proof(DATA, bill_tid, bill_method, b_val)
-                        st.toast(f"Bukti pelunasan {bill_tid} terkirim! Menunggu verifikasi admin.", icon=":material/check_circle:")
-                        st.rerun()
-                    except ValueError as err:
-                        st.error(str(err))
-
-    pending_df = enriched[enriched["status"].isin(["Menunggu Persetujuan", "Ditolak"])] if len(enriched) else enriched
-    if st.session_state.get("auth_role") == "user" and user and len(pending_df):
-        pending_df = pending_df[pending_df["nim"].astype(str) == str(user["nim"])]
-
-    if len(pending_df):
-        with st.expander(f"Pengajuan menunggu persetujuan / riwayat pengajuan ({len(pending_df)})", expanded=True):
-            st.dataframe(
-                pending_df[["id_transaksi", "nama", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "metode_bayar", "status_bayar"]],
-                hide_index=True,
-                column_config={
-                    "id_transaksi": st.column_config.TextColumn("ID"),
-                    "nama": st.column_config.TextColumn("Peminjam"),
-                    "nama_item": st.column_config.TextColumn("Fasilitas"),
-                    "jumlah": st.column_config.NumberColumn("Qty"),
-                    "tanggal_pinjam": st.column_config.TextColumn("Mulai"),
-                    "jatuh_tempo": st.column_config.TextColumn("Selesai"),
-                    "status": st.column_config.TextColumn("Status Pinjam"),
-                    "metode_bayar": st.column_config.TextColumn("Metode"),
-                    "status_bayar": st.column_config.TextColumn("Status Bayar"),
-                },
-            )
-
+def _render_active_return_tab(active, fine_per_day):
     if active.empty:
         st.success("Tidak ada peminjaman aktif pada tampilan ini.", icon=":material/check_circle:")
         return
 
+    q_active = st.text_input(
+        "Filter pinjaman aktif",
+        placeholder="Cari ID transaksi, fasilitas, atau nama...",
+        key="return_active_search",
+    )
+    shown_active = filter_transactions(active, query=q_active)
+    if shown_active.empty:
+        st.info("Tidak ada pinjaman aktif yang cocok dengan pencarian.", icon=":material/search_off:")
+        return
+
     label_trx = {
         row["id_transaksi"]: f"{row['id_transaksi']} — {row['nama']} ({row['nama_item']})"
-        for _, row in active.iterrows()
+        for _, row in shown_active.iterrows()
     }
 
     ret_left, ret_right = st.columns([1.05, 1.45], gap="large")
@@ -540,11 +499,11 @@ def render_pengembalian(transactions, settings):
             st.subheader(":material/assignment_return: Proses pengembalian")
             tid = st.selectbox(
                 "Pilih transaksi aktif",
-                active["id_transaksi"].tolist(),
+                shown_active["id_transaksi"].tolist(),
                 format_func=label_trx.get,
                 key="return_tid_select",
             )
-            sel_trx = active.loc[active["id_transaksi"] == tid].iloc[0]
+            sel_trx = shown_active.loc[shown_active["id_transaksi"] == tid].iloc[0]
             actual_date = st.date_input("Tanggal barang dikembalikan", value=date.today(), format="DD/MM/YYYY", key="return_actual_date")
 
             due_dt = date.fromisoformat(str(sel_trx["jatuh_tempo"])[:10])
@@ -569,7 +528,7 @@ def render_pengembalian(transactions, settings):
         with st.container(border=True):
             st.subheader(":material/list_alt: Daftar peminjaman aktif")
             st.dataframe(
-                active[["id_transaksi", "nama", "nim", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "hari_terlambat", "estimasi_denda"]],
+                shown_active[["id_transaksi", "nama", "nim", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status_bayar", "hari_terlambat", "estimasi_denda"]],
                 hide_index=True,
                 column_config={
                     "id_transaksi": st.column_config.TextColumn("ID"),
@@ -579,7 +538,143 @@ def render_pengembalian(transactions, settings):
                     "jumlah": st.column_config.NumberColumn("Qty"),
                     "tanggal_pinjam": st.column_config.TextColumn("Tgl Pinjam"),
                     "jatuh_tempo": st.column_config.TextColumn("Jatuh Tempo"),
+                    "status_bayar": st.column_config.TextColumn("Bayar"),
                     "hari_terlambat": st.column_config.NumberColumn("Telat (Hari)"),
                     "estimasi_denda": st.column_config.NumberColumn("Est. Denda", format="Rp%d"),
                 },
             )
+
+
+def _render_unpaid_bills_tab(unpaid_df, settings):
+    if unpaid_df.empty:
+        st.success("Tidak ada tagihan peminjaman yang belum lunas.", icon=":material/verified:")
+        return
+
+    with st.container(border=True):
+        st.warning(
+            f"Terdapat **{len(unpaid_df)}** tagihan peminjaman yang sudah disetujui namun belum lunas. Kirim bukti pelunasan agar admin dapat mengonfirmasi.",
+            icon=":material/payments:",
+        )
+        bill_labels = {
+            r["id_transaksi"]: f"{r['id_transaksi']} — {r['nama_item']} · Tagihan {money(r['biaya_pinjam'])} ({r['status_bayar']})"
+            for _, r in unpaid_df.iterrows()
+        }
+        u1, u2 = st.columns([1.2, 1.0], gap="medium")
+        with u1:
+            bill_tid = st.selectbox("Pilih tagihan yang akan dilunasi", unpaid_df["id_transaksi"].tolist(), format_func=bill_labels.get, key="bill_tid_select")
+            b_row = unpaid_df.loc[unpaid_df["id_transaksi"] == bill_tid].iloc[0]
+            bill_method = st.radio("Metode pelunasan", ["QRIS Kampus", "Transfer Bank"], horizontal=True, key="bill_pay_method")
+            if bill_method == "QRIS Kampus":
+                ref_suffix = str(b_row["nim"]).strip()[-4:] or "0001"
+                render_qris_card(f"QRIS-RK-{b_row['kode_barang']}-{ref_suffix}", int(b_row["biaya_pinjam"]), settings["campus_name"])
+            else:
+                st.info(_payment_instruction(bill_method, int(b_row["biaya_pinjam"]), str(b_row["kode_barang"]), str(b_row["nim"])), icon=":material/account_balance:")
+        with u2:
+            bill_file = st.file_uploader("Unggah bukti pelunasan", type=["png", "jpg", "jpeg", "webp", "pdf"], key="bill_proof_file")
+            bill_note = st.text_input("Catatan / No. Referensi", placeholder="Contoh: Pelunasan QRIS #9012", key="bill_proof_note")
+            if st.button("Kirim Bukti Pelunasan", type="primary", icon=":material/upload_file:", width="stretch", key="submit_bill_proof_btn"):
+                try:
+                    b_note = bill_note.strip()
+                    if bill_file is None and not b_note:
+                        raise ValueError("Mohon unggah bukti pelunasan atau isi nomor referensi transfer.")
+                    b_val = b_note
+                    if bill_file is not None:
+                        saved_b = save_payment_proof(bill_file, bill_tid)
+                        b_val = f"{saved_b} | {b_note}" if b_note else saved_b
+                    submit_payment_proof(DATA, bill_tid, bill_method, b_val)
+                    st.toast(f"Bukti pelunasan {bill_tid} terkirim! Menunggu verifikasi admin.", icon=":material/check_circle:")
+                    st.rerun()
+                except ValueError as err:
+                    st.error(str(err))
+
+
+def _render_history_status_tab(scoped_df):
+    hist_pool = scoped_df[scoped_df["status"].isin(["Menunggu Persetujuan", "Ditolak", "Dikembalikan"])] if len(scoped_df) else scoped_df
+    if hist_pool.empty:
+        st.info("Belum ada pengajuan menunggu persetujuan maupun riwayat pengembalian.", icon=":material/history:")
+        return
+
+    hf1, hf2 = st.columns([1.2, 2.2])
+    hist_status = hf1.selectbox(
+        "Filter status",
+        ["Semua", "Menunggu Persetujuan", "Dikembalikan", "Ditolak"],
+        key="user_hist_status_filter",
+    )
+    hist_q = hf2.text_input("Cari ID transaksi atau nama fasilitas", placeholder="Ketik kata kunci...", key="user_hist_search")
+    shown_hist = filter_transactions(hist_pool, status=hist_status, query=hist_q)
+
+    if shown_hist.empty:
+        st.info("Tidak ada data riwayat sesuai filter.", icon=":material/search_off:")
+        return
+
+    st.dataframe(
+        shown_hist[["id_transaksi", "nama", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali", "status", "metode_bayar", "status_bayar", "denda"]],
+        hide_index=True,
+        column_config={
+            "id_transaksi": st.column_config.TextColumn("ID"),
+            "nama": st.column_config.TextColumn("Peminjam"),
+            "nama_item": st.column_config.TextColumn("Fasilitas"),
+            "jumlah": st.column_config.NumberColumn("Qty"),
+            "tanggal_pinjam": st.column_config.TextColumn("Mulai"),
+            "jatuh_tempo": st.column_config.TextColumn("Jatuh Tempo"),
+            "tanggal_kembali": st.column_config.TextColumn("Kembali"),
+            "status": st.column_config.TextColumn("Status Pinjam"),
+            "metode_bayar": st.column_config.TextColumn("Metode"),
+            "status_bayar": st.column_config.TextColumn("Status Bayar"),
+            "denda": st.column_config.NumberColumn("Denda", format="Rp%d"),
+        },
+    )
+
+
+def render_pengembalian(transactions, settings):
+    """Halaman pengembalian fasilitas, tagihan pelunasan user, status pengajuan, dan riwayat."""
+    section_header(
+        "Pengembalian, tagihan & status pengajuan",
+        "Pantau pengajuan menunggu persetujuan, lunasi tagihan pembayaran, dan proses pengembalian dengan denda otomatis.",
+    )
+    fine_per_day = int(settings["fine_per_day"])
+    enriched = enrich_transactions_status(transactions, fine_per_day)
+
+    user = st.session_state.get("auth_user")
+    scoped = enriched
+    if st.session_state.get("auth_role") == "user" and user and len(enriched):
+        scope = st.radio(
+            "Cakupan transaksi",
+            ["Pinjaman Saya", "Semua Transaksi Kampus"],
+            horizontal=True,
+            key="return_scope_filter",
+        )
+        if scope == "Pinjaman Saya":
+            scoped = enriched[enriched["nim"].astype(str) == str(user["nim"])]
+
+    active = scoped[scoped["status"] == "Dipinjam"] if len(scoped) else scoped
+    unpaid_df = scoped[(scoped["status"] == "Dipinjam") & (scoped["status_bayar"] != "Lunas")] if len(scoped) else scoped
+    pending_cnt = int((scoped["status"] == "Menunggu Persetujuan").sum()) if len(scoped) else 0
+    overdue_cnt = int((active["hari_terlambat"] > 0).sum()) if len(active) else 0
+    hist_cnt = int(scoped["status"].isin(["Menunggu Persetujuan", "Ditolak", "Dikembalikan"]).sum()) if len(scoped) else 0
+
+    render_arch_kpi_strip([
+        ("MENUNGGU ADMIN", pending_cnt, "Pengajuan belum dikonfirmasi"),
+        ("TAGIHAN BELUM LUNAS", len(unpaid_df), "Perlu kirim bukti pelunasan"),
+        ("AKTIF DIPINJAM", len(active), f"Terlambat: {overdue_cnt} transaksi"),
+        ("TARIF DENDA", f"{money(fine_per_day)}/h", "Denda keterlambatan harian"),
+    ])
+    st.markdown("")
+
+    if len(unpaid_df):
+        st.info(
+            f"Ada **{len(unpaid_df)}** tagihan peminjaman yang belum lunas. Buka tab **Tagihan & Pelunasan** di bawah untuk mengirim bukti bayar.",
+            icon=":material/payments:",
+        )
+
+    tab_act, tab_bill, tab_hist = st.tabs([
+        f":material/assignment_return: Pinjaman Aktif & Pengembalian ({len(active)})",
+        f":material/payments: Tagihan & Pelunasan ({len(unpaid_df)})",
+        f":material/history: Status Pengajuan & Riwayat ({hist_cnt})",
+    ])
+    with tab_act:
+        _render_active_return_tab(active, fine_per_day)
+    with tab_bill:
+        _render_unpaid_bills_tab(unpaid_df, settings)
+    with tab_hist:
+        _render_history_status_tab(scoped)
