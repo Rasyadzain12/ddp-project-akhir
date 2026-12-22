@@ -655,8 +655,8 @@ def _render_unpaid_bills_tab(unpaid_df, settings):
             )
             if already_submitted:
                 st.info(
-                    f"Bukti pembayaran untuk **{bill_tid}** sudah terkirim dan sedang **Menunggu Verifikasi Admin**. "
-                    "Anda tidak perlu mengirim ulang kecuali admin menandai Belum Lunas.",
+                    f"Bukti pelunasan untuk **{bill_tid}** sudah terkirim dan sedang **Menunggu Verifikasi Admin**. "
+                    "Anda tidak dapat mengirim bukti lagi selama bukti ini sedang diperiksa.",
                     icon=":material/hourglass_top:",
                 )
                 render_payment_proof_preview(b_row.get("bukti_bayar", ""), key_prefix=f"user_bill_{bill_tid}")
@@ -669,6 +669,7 @@ def _render_unpaid_bills_tab(unpaid_df, settings):
                     key="submit_bill_proof_btn",
                 )
             else:
+                st.caption("Kirim bukti pelunasan (bukti ke-2) sebanyak 1 kali; setelah terkirim tombol akan terkunci menunggu verifikasi admin.")
                 bill_file = st.file_uploader("Unggah bukti pelunasan", type=["png", "jpg", "jpeg", "webp", "pdf"], key="bill_proof_file")
                 bill_note = st.text_input("Catatan / No. Referensi", placeholder="Contoh: Pelunasan QRIS #9012", key="bill_proof_note")
                 if st.button("Kirim Bukti Pelunasan", type="primary", icon=":material/upload_file:", width="stretch", key="submit_bill_proof_btn"):

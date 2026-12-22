@@ -780,6 +780,9 @@ def approve_loan(folder, tid, mark_paid=False, paid_amount=None):
         amount = max(0, int(default_due if paid_amount is None else paid_amount))
         trx.loc[idx, "status_bayar"] = "Lunas"
         trx.loc[idx, "nominal_dibayar"] = amount
+    else:
+        trx.loc[idx, "status_bayar"] = "Belum Lunas"
+        trx.loc[idx, "nominal_dibayar"] = 0
     save_inventory(folder, inv)
     save_transactions(folder, trx)
 
