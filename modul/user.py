@@ -625,49 +625,99 @@ def _render_unpaid_bills_tab(unpaid_df, settings):
 
 
 def _render_history_status_tab(scoped_df, is_user_only=True):
-    hist_pool = scoped_df[scoped_df["status"].isin(["Menunggu Persetujuan", "Ditolak", "Dikembalikan"])] if len(scoped_df) else scoped_df
-    if hist_pool.empty:
-        st.info("Belum ada pengajuan menunggu persetujuan maupun riwayat pengembalian Anda.", icon=":material/history:")
-        return
-
-    hf1, hf2 = st.columns([1.2, 2.2])
-    hist_status = hf1.selectbox(
-        "Filter status",
-        ["Semua", "Menunggu Persetujuan", "Dikembalikan", "Ditolak"],
-        key="user_hist_status_filter",
+    pengajuan_df = (
+        scoped_df[scoped_df["status"].isin(["Menunggu Persetujuan", "Ditolak"])]
+        if len(scoped_df)
+        else scoped_df.iloc[0:0]
     )
-    hist_q = hf2.text_input("Cari ID transaksi atau nama fasilitas", placeholder="Ketik kata kunci...", key="user_hist_search")
-    shown_hist = filter_transactions(hist_pool, status=hist_status, query=hist_q)
-
-    if shown_hist.empty:
-        st.info("Tidak ada data riwayat sesuai filter.", icon=":material/search_off:")
-        return
-
-    cols_hist = (
-        ["id_transaksi", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali", "status", "biaya_pinjam", "denda", "nominal_dibayar", "sisa_tagihan", "metode_bayar", "status_bayar"]
-        if is_user_only
-        else ["id_transaksi", "nama", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali", "status", "biaya_pinjam", "denda", "nominal_dibayar", "sisa_tagihan", "metode_bayar", "status_bayar"]
+    riwayat_df = (
+        scoped_df[scoped_df["status"] == "Dikembalikan"]
+        if len(scoped_df)
+        else scoped_df.iloc[0:0]
     )
-    st.dataframe(
-        shown_hist[cols_hist],
-        hide_index=True,
-        column_config={
-            "id_transaksi": st.column_config.TextColumn("ID"),
-            "nama": st.column_config.TextColumn("Peminjam"),
-            "nama_item": st.column_config.TextColumn("Fasilitas"),
-            "jumlah": st.column_config.NumberColumn("Qty"),
-            "tanggal_pinjam": st.column_config.TextColumn("Mulai"),
-            "jatuh_tempo": st.column_config.TextColumn("Jatuh Tempo"),
-            "tanggal_kembali": st.column_config.TextColumn("Kembali"),
-            "status": st.column_config.TextColumn("Status Pinjam"),
-            "biaya_pinjam": st.column_config.NumberColumn("Biaya", format="Rp%d"),
-            "denda": st.column_config.NumberColumn("Denda", format="Rp%d"),
-            "nominal_dibayar": st.column_config.NumberColumn("Dibayar", format="Rp%d"),
-            "sisa_tagihan": st.column_config.NumberColumn("Sisa", format="Rp%d"),
-            "metode_bayar": st.column_config.TextColumn("Metode"),
-            "status_bayar": st.column_config.TextColumn("Status Bayar"),
-        },
-    )
+
+    st.caption("Klik tanda panah ke bawah pada masing-masing bagian untuk membuka daftar pengajuan atau riwayat pengembalian.")
+
+    pengajuan_title = f"Status Pengajuan Saya ({len(pengajuan_df)})" if is_user_only else f"Status Pengajuan ({len(pengajuan_df)})"
+    with st.expander(pengajuan_title, icon=":material/hourglass_top:", expanded=False):
+        if pengajuan_df.empty:
+            st.info("Belum ada pengajuan yang menunggu persetujuan atau ditolak.", icon=":material/hourglass_empty:")
+        else:
+            pf1, pf2 = st.columns([1.2, 2.2])
+            peng_status = pf1.selectbox(
+                "Filter status pengajuan",
+                ["Semua", "Menunggu Persetujuan", "Ditolak"],
+                key="user_pengajuan_status_filter",
+            )
+            peng_q = pf2.text_input(
+                "Cari ID transaksi atau fasilitas",
+                placeholder="Ketik kata kunci pengajuan...",
+                key="user_pengajuan_search",
+            )
+            shown_peng = filter_transactions(pengajuan_df, status=peng_status, query=peng_q)
+            if shown_peng.empty:
+                st.info("Tidak ada data pengajuan yang cocok dengan filter.", icon=":material/search_off:")
+            else:
+                cols_peng = (
+                    ["id_transaksi", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "biaya_pinjam", "metode_bayar", "status_bayar"]
+                    if is_user_only
+                    else ["id_transaksi", "nama", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "biaya_pinjam", "metode_bayar", "status_bayar"]
+                )
+                st.dataframe(
+                    shown_peng[cols_peng],
+                    hide_index=True,
+                    column_config={
+                        "id_transaksi": st.column_config.TextColumn("ID"),
+                        "nama": st.column_config.TextColumn("Peminjam"),
+                        "nama_item": st.column_config.TextColumn("Fasilitas"),
+                        "jumlah": st.column_config.NumberColumn("Qty"),
+                        "tanggal_pinjam": st.column_config.TextColumn("Mulai"),
+                        "jatuh_tempo": st.column_config.TextColumn("Jatuh Tempo"),
+                        "status": st.column_config.TextColumn("Status Pengajuan"),
+                        "biaya_pinjam": st.column_config.NumberColumn("Biaya", format="Rp%d"),
+                        "metode_bayar": st.column_config.TextColumn("Metode"),
+                        "status_bayar": st.column_config.TextColumn("Status Bayar"),
+                    },
+                )
+
+    riwayat_title = f"Riwayat Pengembalian Saya ({len(riwayat_df)})" if is_user_only else f"Riwayat Pengembalian ({len(riwayat_df)})"
+    with st.expander(riwayat_title, icon=":material/history:", expanded=False):
+        if riwayat_df.empty:
+            st.info("Belum ada riwayat pengembalian fasilitas.", icon=":material/history:")
+        else:
+            riw_q = st.text_input(
+                "Cari ID transaksi atau nama fasilitas",
+                placeholder="Ketik kata kunci riwayat...",
+                key="user_riwayat_search",
+            )
+            shown_riw = filter_transactions(riwayat_df, query=riw_q)
+            if shown_riw.empty:
+                st.info("Tidak ada data riwayat yang cocok dengan pencarian.", icon=":material/search_off:")
+            else:
+                cols_riw = (
+                    ["id_transaksi", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali", "biaya_pinjam", "denda", "nominal_dibayar", "sisa_tagihan", "metode_bayar", "status_bayar"]
+                    if is_user_only
+                    else ["id_transaksi", "nama", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali", "biaya_pinjam", "denda", "nominal_dibayar", "sisa_tagihan", "metode_bayar", "status_bayar"]
+                )
+                st.dataframe(
+                    shown_riw[cols_riw],
+                    hide_index=True,
+                    column_config={
+                        "id_transaksi": st.column_config.TextColumn("ID"),
+                        "nama": st.column_config.TextColumn("Peminjam"),
+                        "nama_item": st.column_config.TextColumn("Fasilitas"),
+                        "jumlah": st.column_config.NumberColumn("Qty"),
+                        "tanggal_pinjam": st.column_config.TextColumn("Mulai"),
+                        "jatuh_tempo": st.column_config.TextColumn("Jatuh Tempo"),
+                        "tanggal_kembali": st.column_config.TextColumn("Tgl Kembali"),
+                        "biaya_pinjam": st.column_config.NumberColumn("Biaya", format="Rp%d"),
+                        "denda": st.column_config.NumberColumn("Denda", format="Rp%d"),
+                        "nominal_dibayar": st.column_config.NumberColumn("Dibayar", format="Rp%d"),
+                        "sisa_tagihan": st.column_config.NumberColumn("Sisa", format="Rp%d"),
+                        "metode_bayar": st.column_config.TextColumn("Metode"),
+                        "status_bayar": st.column_config.TextColumn("Status Bayar"),
+                    },
+                )
 
 
 def _render_public_borrowers_tab(all_transactions):
