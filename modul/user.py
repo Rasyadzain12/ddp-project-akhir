@@ -17,6 +17,7 @@ from modul.helpers import (
     resolve_item_image_path,
     save_payment_proof,
     section_header,
+    set_popup,
     show_guide_dialog,
     time_greeting,
 )
@@ -64,6 +65,7 @@ def _render_hero_banner(inventory, transactions, settings):
                 go_to("Katalog")
                 st.rerun()
             if b2.button("Lihat Panduan", key="hero_guide_btn", type="secondary", icon=":material/play_circle:", width="stretch"):
+                st.session_state.app_popup = None
                 show_guide_dialog(settings)
         with hero_r:
             st.image(hero_photo_path(), width="stretch")
@@ -473,10 +475,16 @@ def render_pinjam(inventory, settings):
                     "biaya_pinjam": total_fee, "metode_bayar": pay_method,
                     "status_pinjam": "Menunggu Persetujuan", "status_bayar": pay_status,
                 }
-                st.toast(f"Pengajuan {tid} dikirim — menunggu persetujuan & verifikasi pembayaran admin.", icon=":material/hourglass_top:")
+                set_popup(
+                    True,
+                    "Pengajuan Peminjaman Berhasil Dikirim",
+                    f"Pengajuan **{tid}** untuk **{sel_row['nama']}** ({int(borrower_qty)} unit) berhasil dikirim.",
+                    f"Periode: {format_id_date(picked_start.isoformat())} – {format_id_date(picked_end.isoformat())} · Total: {money(total_fee)} ({pay_method}) · Status: Menunggu Persetujuan Admin.",
+                )
                 st.rerun()
             except ValueError as err:
-                st.error(str(err), icon=":material/error:")
+                set_popup(False, "Pengajuan Tidak Berhasil Dikirim", str(err))
+                st.rerun()
 
 
 # =============================================================================
@@ -541,11 +549,17 @@ def _render_active_return_tab(active, fine_per_day, is_user_only=True):
 
             if st.button("Konfirmasi pengembalian", type="primary", icon=":material/check_circle:", width="stretch", key="confirm_return_btn"):
                 try:
-                    _, fee = return_loan(DATA, tid, actual_date)
-                    st.toast(f"Pengembalian {tid} selesai. Denda: {money(fee)}", icon=":material/check_circle:")
+                    late, fee = return_loan(DATA, tid, actual_date)
+                    set_popup(
+                        True,
+                        "Pengembalian Berhasil Diproses",
+                        f"Peminjaman **{tid}** berhasil dikembalikan dan stok fasilitas sudah diperbarui.",
+                        f"Keterlambatan: {late} hari · Denda: {money(fee)}",
+                    )
                     st.rerun()
                 except ValueError as err:
-                    st.error(str(err))
+                    set_popup(False, "Pengembalian Gagal Diproses", str(err))
+                    st.rerun()
 
     with ret_right:
         with st.container(border=True):
@@ -618,10 +632,16 @@ def _render_unpaid_bills_tab(unpaid_df, settings):
                         saved_b = save_payment_proof(bill_file, bill_tid)
                         b_val = f"{saved_b} | {b_note}" if b_note else saved_b
                     submit_payment_proof(DATA, bill_tid, bill_method, b_val)
-                    st.toast(f"Bukti pelunasan {bill_tid} terkirim! Menunggu verifikasi admin.", icon=":material/check_circle:")
+                    set_popup(
+                        True,
+                        "Bukti Pembayaran Berhasil Dikirim",
+                        f"Bukti pelunasan untuk transaksi **{bill_tid}** berhasil dikirim.",
+                        f"Metode: {bill_method} · Menunggu verifikasi pembayaran oleh admin.",
+                    )
                     st.rerun()
                 except ValueError as err:
-                    st.error(str(err))
+                    set_popup(False, "Bukti Pembayaran Gagal Dikirim", str(err))
+                    st.rerun()
 
 
 def _render_history_status_tab(scoped_df, is_user_only=True):

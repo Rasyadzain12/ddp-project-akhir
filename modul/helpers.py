@@ -9,9 +9,12 @@ from modul.logic import (
     cancel_transaction,
     create_auth_session,
     delete_auth_session,
+    delete_category,
     delete_item,
+    delete_user_account,
     get_auth_session,
     money,
+    reset_demo_data,
 )
 
 # =============================================================================
@@ -622,12 +625,34 @@ def show_guide_dialog(settings):
         st.rerun()
 
 
-def _clear_admin_feedback():
+def set_popup(ok, title, message, detail=""):
+    """Simpan notifikasi popup global agar tampil sebagai dialog modal pada rerun berikutnya."""
+    st.session_state.app_popup = {
+        "ok": bool(ok),
+        "title": str(title),
+        "message": str(message),
+        "detail": str(detail or ""),
+    }
+
+
+def has_pending_confirm_dialog():
+    """Cek apakah ada dialog konfirmasi Ya/Tidak yang sedang menunggu di halaman Admin."""
+    return bool(
+        st.session_state.get("confirm_delete_kode")
+        or st.session_state.get("confirm_cancel_tid")
+        or st.session_state.get("confirm_delete_user")
+        or st.session_state.get("confirm_delete_category")
+        or st.session_state.get("confirm_reset_demo")
+    )
+
+
+def _clear_app_popup():
+    st.session_state.app_popup = None
     st.session_state.admin_feedback = None
 
 
-@st.dialog("Notifikasi Fasilitas", width="small", on_dismiss=_clear_admin_feedback)
-def show_admin_feedback_dialog(feedback):
+@st.dialog("Notifikasi", width="small", on_dismiss=_clear_app_popup)
+def show_app_popup_dialog(feedback):
     ok = bool(feedback.get("ok"))
     title = str(feedback.get("title") or ("Berhasil" if ok else "Gagal"))
     message = str(feedback.get("message") or "")
@@ -640,53 +665,153 @@ def show_admin_feedback_dialog(feedback):
         st.error(message, icon=":material/error:")
     if detail:
         st.caption(detail)
-    if st.button("OK, Mengerti" if ok else "Tutup", type="primary", width="stretch", key="close_admin_feedback_btn"):
-        st.session_state.admin_feedback = None
+    if st.button("OK, Mengerti" if ok else "Tutup", type="primary", width="stretch", key="close_app_popup_btn"):
+        _clear_app_popup()
         st.rerun()
 
 
-@st.dialog("Konfirmasi hapus inventaris", width="small")
+show_admin_feedback_dialog = show_app_popup_dialog
+
+
+def _clear_confirm_delete_kode():
+    st.session_state.confirm_delete_kode = None
+
+
+@st.dialog("Konfirmasi Hapus Fasilitas", width="small", on_dismiss=_clear_confirm_delete_kode)
 def confirm_delete_dialog(kode, nama):
-    st.warning(f"Item **{kode} — {nama}** akan dihapus permanen dari daftar inventaris.", icon=":material/warning:")
+    st.warning(f"Apakah Anda yakin ingin menghapus permanen fasilitas **{kode} — {nama}** dari inventaris?", icon=":material/warning:")
     col_a, col_b = st.columns(2)
-    if col_a.button("Batal", width="stretch", key="cancel_del_modal"):
+    if col_a.button("Tidak, Batal", width="stretch", key="cancel_del_modal"):
         st.session_state.confirm_delete_kode = None
         st.rerun()
-    if col_b.button("Ya, hapus", type="primary", icon=":material/delete:", width="stretch", key="confirm_del_modal"):
+    if col_b.button("Ya, Hapus", type="primary", icon=":material/delete:", width="stretch", key="confirm_del_modal"):
         try:
             delete_item(DATA, kode)
             st.session_state.confirm_delete_kode = None
-            st.session_state.admin_feedback = {
-                "ok": True,
-                "title": "Fasilitas Berhasil Dihapus",
-                "message": f"Fasilitas **{kode} — {nama}** berhasil dihapus dari inventaris.",
-            }
+            set_popup(
+                True,
+                "Fasilitas Berhasil Dihapus",
+                f"Fasilitas **{kode} — {nama}** berhasil dihapus dari inventaris.",
+            )
             st.rerun()
         except ValueError as err:
             st.session_state.confirm_delete_kode = None
-            st.session_state.admin_feedback = {
-                "ok": False,
-                "title": "Tidak Berhasil Dihapus",
-                "message": str(err),
-            }
+            set_popup(False, "Fasilitas Tidak Berhasil Dihapus", str(err))
             st.rerun()
 
 
-@st.dialog("Konfirmasi batalkan transaksi", width="small")
+def _clear_confirm_cancel_tid():
+    st.session_state.confirm_cancel_tid = None
+
+
+@st.dialog("Konfirmasi Batalkan Transaksi", width="small", on_dismiss=_clear_confirm_cancel_tid)
 def confirm_cancel_trx_dialog(tid, peminjam, item_name):
     st.warning(
-        f"Batalkan transaksi **{tid}** ({peminjam} — {item_name})? Jika berstatus *Dipinjam*, stok akan otomatis dikembalikan.",
+        f"Apakah Anda yakin ingin membatalkan transaksi **{tid}** ({peminjam} — {item_name})? Jika berstatus *Dipinjam*, stok akan otomatis dikembalikan.",
         icon=":material/warning:",
     )
     col_a, col_b = st.columns(2)
-    if col_a.button("Tutup", width="stretch", key="close_cancel_trx"):
+    if col_a.button("Tidak, Batal", width="stretch", key="close_cancel_trx"):
         st.session_state.confirm_cancel_tid = None
         st.rerun()
-    if col_b.button("Ya, batalkan", type="primary", icon=":material/delete_forever:", width="stretch", key="exec_cancel_trx"):
+    if col_b.button("Ya, Batalkan", type="primary", icon=":material/delete_forever:", width="stretch", key="exec_cancel_trx"):
         try:
             cancel_transaction(DATA, tid)
             st.session_state.confirm_cancel_tid = None
-            st.toast(f"Transaksi {tid} dibatalkan.", icon=":material/check_circle:")
+            set_popup(
+                True,
+                "Transaksi Berhasil Dibatalkan",
+                f"Transaksi **{tid}** ({peminjam} — {item_name}) berhasil dibatalkan.",
+            )
             st.rerun()
         except ValueError as err:
-            st.error(str(err))
+            st.session_state.confirm_cancel_tid = None
+            set_popup(False, "Transaksi Tidak Berhasil Dibatalkan", str(err))
+            st.rerun()
+
+
+def _clear_confirm_delete_user():
+    st.session_state.confirm_delete_user = None
+
+
+@st.dialog("Konfirmasi Hapus Akun User", width="small", on_dismiss=_clear_confirm_delete_user)
+def confirm_delete_user_dialog(username, nama, nim):
+    st.warning(
+        f"Apakah Anda yakin ingin menghapus akses akun user **{username}** ({nama} · NIM `{nim}`)?",
+        icon=":material/warning:",
+    )
+    col_a, col_b = st.columns(2)
+    if col_a.button("Tidak, Batal", width="stretch", key="cancel_del_user_modal"):
+        st.session_state.confirm_delete_user = None
+        st.rerun()
+    if col_b.button("Ya, Hapus Akun", type="primary", icon=":material/person_remove:", width="stretch", key="confirm_del_user_modal"):
+        try:
+            delete_user_account(DATA, username)
+            st.session_state.confirm_delete_user = None
+            set_popup(
+                True,
+                "Akun User Berhasil Dihapus",
+                f"Akses akun **{username}** ({nama}) berhasil dihapus dari sistem.",
+            )
+            st.rerun()
+        except ValueError as err:
+            st.session_state.confirm_delete_user = None
+            set_popup(False, "Akun User Tidak Berhasil Dihapus", str(err))
+            st.rerun()
+
+
+def _clear_confirm_delete_category():
+    st.session_state.confirm_delete_category = None
+
+
+@st.dialog("Konfirmasi Hapus Kategori", width="small", on_dismiss=_clear_confirm_delete_category)
+def confirm_delete_category_dialog(category_name):
+    st.warning(
+        f"Apakah Anda yakin ingin menghapus kategori **{category_name}**?",
+        icon=":material/warning:",
+    )
+    col_a, col_b = st.columns(2)
+    if col_a.button("Tidak, Batal", width="stretch", key="cancel_del_cat_modal"):
+        st.session_state.confirm_delete_category = None
+        st.rerun()
+    if col_b.button("Ya, Hapus Kategori", type="primary", icon=":material/delete:", width="stretch", key="confirm_del_cat_modal"):
+        try:
+            delete_category(DATA, category_name)
+            st.session_state.confirm_delete_category = None
+            set_popup(
+                True,
+                "Kategori Berhasil Dihapus",
+                f"Kategori **{category_name}** berhasil dihapus.",
+            )
+            st.rerun()
+        except ValueError as err:
+            st.session_state.confirm_delete_category = None
+            set_popup(False, "Kategori Tidak Berhasil Dihapus", str(err))
+            st.rerun()
+
+
+def _clear_confirm_reset_demo():
+    st.session_state.confirm_reset_demo = None
+
+
+@st.dialog("Konfirmasi Reset Data", width="small", on_dismiss=_clear_confirm_reset_demo)
+def confirm_reset_demo_dialog(mode):
+    is_empty = (mode == "empty")
+    warn_msg = (
+        "Apakah Anda yakin ingin **mengosongkan seluruh daftar transaksi** dan memulihkan stok ke awal?"
+        if is_empty
+        else "Apakah Anda yakin ingin **memuat ulang data contoh** (inventaris & transaksi akan kembali ke data awal demo)?"
+    )
+    st.warning(warn_msg, icon=":material/warning:")
+    col_a, col_b = st.columns(2)
+    if col_a.button("Tidak, Batal", width="stretch", key="cancel_reset_demo_modal"):
+        st.session_state.confirm_reset_demo = None
+        st.rerun()
+    if col_b.button("Ya, Lanjutkan", type="primary", icon=":material/restart_alt:", width="stretch", key="confirm_reset_demo_modal"):
+        reset_demo_data(DATA, clear_transactions=is_empty)
+        st.session_state.confirm_reset_demo = None
+        if is_empty:
+            set_popup(True, "Transaksi Berhasil Dikosongkan", "Daftar transaksi telah dikosongkan dan stok inventaris dipulihkan.")
+        else:
+            set_popup(True, "Data Contoh Berhasil Dipulihkan", "Inventaris dan transaksi contoh berhasil dimuat ulang.")
+        st.rerun()

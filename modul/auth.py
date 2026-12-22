@@ -1,6 +1,6 @@
 import streamlit as st
 
-from modul.helpers import DATA, hero_photo_path, login_session
+from modul.helpers import DATA, hero_photo_path, login_session, set_popup
 from modul.logic import register_user, verify_admin_password, verify_user_login
 
 
@@ -31,7 +31,7 @@ def _render_user_login_tab():
             user = verify_user_login(DATA, ident, pw_user)
             if user:
                 login_session("user", user, page="Beranda")
-                st.toast(f"Selamat datang, {user['nama']}!", icon=":material/check_circle:")
+                set_popup(True, "Berhasil Masuk", f"Selamat datang, **{user['nama']}**!", f"NIM: {user['nim']} · {user['prodi']}")
                 st.rerun()
             st.error("Username/NIM atau kata sandi tidak sesuai.")
 
@@ -44,7 +44,7 @@ def _render_admin_login_tab():
         if st.form_submit_button("Buka Panel Admin", type="primary", icon=":material/admin_panel_settings:", width="stretch"):
             if verify_admin_password(DATA, pw_admin):
                 login_session("admin", None, page="Admin")
-                st.toast("Akses Administrator berhasil dibuka.", icon=":material/verified_user:")
+                set_popup(True, "Akses Administrator Dibuka", "Anda berhasil masuk ke Panel Administrator.")
                 st.rerun()
             st.error("Kata sandi admin tidak sesuai.")
 
@@ -69,7 +69,12 @@ def _render_register_tab():
             try:
                 profile = register_user(DATA, reg_user, reg_nama, reg_nim, reg_pw, reg_prodi)
                 login_session("user", profile, page="Beranda")
-                st.toast(f"Akun {profile['username']} berhasil dibuat!", icon=":material/check_circle:")
+                set_popup(
+                    True,
+                    "Akun Berhasil Dibuat",
+                    f"Akun **{profile['username']}** ({profile['nama']}) berhasil didaftarkan dan langsung masuk.",
+                    f"NIM: {profile['nim']} · {profile['prodi']}",
+                )
                 st.rerun()
             except ValueError as err:
                 st.error(str(err))

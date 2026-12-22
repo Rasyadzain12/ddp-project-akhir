@@ -6,7 +6,10 @@ import streamlit as st
 from modul.helpers import (
     DATA,
     confirm_cancel_trx_dialog,
+    confirm_delete_category_dialog,
     confirm_delete_dialog,
+    confirm_delete_user_dialog,
+    confirm_reset_demo_dialog,
     format_id_date,
     go_to,
     login_session,
@@ -16,7 +19,7 @@ from modul.helpers import (
     resolve_form_image,
     resolve_item_image_path,
     section_header,
-    show_admin_feedback_dialog,
+    set_popup,
 )
 from modul.logic import (
     DEFAULT_CONDITIONS,
@@ -24,8 +27,6 @@ from modul.logic import (
     add_category,
     add_item,
     approve_loan,
-    delete_category,
-    delete_user_account,
     enrich_transactions_status,
     extend_loan,
     filter_transactions,
@@ -36,7 +37,6 @@ from modul.logic import (
     register_user,
     reject_loan,
     rename_category,
-    reset_demo_data,
     reset_user_password,
     return_loan,
     save_inventory,
@@ -52,7 +52,7 @@ from modul.logic import (
 # 1. HELPER FEEDBACK, RESET FILTER & LOGIN FALLBACK ADMIN
 # =============================================================================
 def _set_feedback(ok, title, message, detail=""):
-    st.session_state.admin_feedback = {"ok": ok, "title": title, "message": message, "detail": detail}
+    set_popup(ok, title, message, detail)
 
 
 def _reset_verify_filters():
@@ -100,7 +100,7 @@ def _render_login():
                 if st.form_submit_button("Buka panel admin", type="primary", icon=":material/login:", width="stretch"):
                     if verify_admin_password(DATA, pw):
                         login_session("admin", None, page="Admin")
-                        st.toast("Akses Administrator berhasil dibuka.", icon=":material/verified_user:")
+                        _set_feedback(True, "Akses Administrator Dibuka", "Anda berhasil masuk ke Panel Administrator.")
                         st.rerun()
                     st.error("Kata sandi tidak sesuai.")
             st.caption("Kata sandi awal demo: `admin123` (dapat diganti di tab Pengaturan & Akses atau lewat env `CAMPUSHUB_ADMIN_PASSWORD`).")
@@ -357,10 +357,16 @@ def _render_verification_tab(enriched_trx, inventory):
                 ):
                     try:
                         approve_loan(DATA, sel_tid, mark_paid=True, paid_amount=int(paid_input))
-                        st.toast(f"{sel_tid} disetujui & tercatat Lunas ({money(paid_input)}).", icon=":material/check_circle:")
+                        _set_feedback(
+                            True,
+                            "Pinjaman Disetujui & Lunas",
+                            f"Pengajuan **{sel_tid}** ({row['nama']} — {row['nama_item']}) berhasil disetujui dan ditandai **Lunas**.",
+                            f"Nominal pembayaran tercatat masuk: {money(paid_input)}",
+                        )
                         st.rerun()
                     except ValueError as err:
-                        st.error(str(err))
+                        _set_feedback(False, "Persetujuan Gagal", str(err))
+                        st.rerun()
 
                 a_sub1, a_sub2 = st.columns(2)
                 if a_sub1.button(
@@ -372,10 +378,16 @@ def _render_verification_tab(enriched_trx, inventory):
                 ):
                     try:
                         approve_loan(DATA, sel_tid, mark_paid=False)
-                        st.toast(f"{sel_tid} disetujui dengan tagihan pelunasan aktif di akun user.", icon=":material/check_circle:")
+                        _set_feedback(
+                            True,
+                            "Pinjaman Disetujui (Belum Lunas)",
+                            f"Pengajuan **{sel_tid}** ({row['nama']} — {row['nama_item']}) berhasil disetujui.",
+                            "Tagihan pelunasan otomatis tampil di akun user.",
+                        )
                         st.rerun()
                     except ValueError as err:
-                        st.error(str(err))
+                        _set_feedback(False, "Persetujuan Gagal", str(err))
+                        st.rerun()
 
                 if a_sub2.button(
                     "Tolak Pengajuan",
@@ -385,10 +397,16 @@ def _render_verification_tab(enriched_trx, inventory):
                 ):
                     try:
                         reject_loan(DATA, sel_tid)
-                        st.toast(f"Pengajuan {sel_tid} ditolak.", icon=":material/info:")
+                        _set_feedback(
+                            True,
+                            "Pengajuan Berhasil Ditolak",
+                            f"Pengajuan **{sel_tid}** ({row['nama']} — {row['nama_item']}) telah ditolak.",
+                            "Stok fasilitas tetap utuh dan tidak berkurang.",
+                        )
                         st.rerun()
                     except ValueError as err:
-                        st.error(str(err))
+                        _set_feedback(False, "Penolakan Gagal", str(err))
+                        st.rerun()
             else:
                 st.caption("Klik **Konfirmasi Lunas** agar nominal masuk tercatat di laporan & rekap admin.")
                 p_b1, p_b2 = st.columns(2)
@@ -400,7 +418,12 @@ def _render_verification_tab(enriched_trx, inventory):
                     key=f"ver_pay_lunas_{sel_tid}",
                 ):
                     set_payment_status(DATA, sel_tid, paid=True, paid_amount=int(paid_input))
-                    st.toast(f"Pembayaran {sel_tid} dikonfirmasi Lunas · Nominal masuk: {money(paid_input)}.", icon=":material/check_circle:")
+                    _set_feedback(
+                        True,
+                        "Pembayaran Dikonfirmasi Lunas",
+                        f"Pembayaran untuk transaksi **{sel_tid}** ({row['nama']}) berhasil dikonfirmasi **Lunas**.",
+                        f"Nominal pembayaran masuk: {money(paid_input)}",
+                    )
                     st.rerun()
                 if p_b2.button(
                     "Tandai Belum Lunas",
@@ -409,7 +432,12 @@ def _render_verification_tab(enriched_trx, inventory):
                     key=f"ver_pay_unpaid_{sel_tid}",
                 ):
                     set_payment_status(DATA, sel_tid, paid=False, paid_amount=0)
-                    st.toast(f"Pembayaran {sel_tid} ditandai Belum Lunas (nominal masuk Rp0).", icon=":material/info:")
+                    _set_feedback(
+                        True,
+                        "Status Pembayaran Diubah",
+                        f"Pembayaran transaksi **{sel_tid}** ditandai **Belum Lunas**.",
+                        "User dapat mengunggah ulang bukti pelunasan dari akunnya.",
+                    )
                     st.rerun()
 
 
@@ -547,10 +575,16 @@ def _render_transactions_tab(enriched_trx, fine_per_day):
             if st.button("Konfirmasi Pengembalian", type="primary", icon=":material/assignment_return:", width="stretch", key="adm_confirm_return_btn"):
                 try:
                     late, fee = return_loan(DATA, tid_ret, ret_dt, fine_paid=fine_paid_flag)
-                    st.toast(f"{tid_ret} selesai · Telat {late} hari · Denda {money(fee)}", icon=":material/check_circle:")
+                    _set_feedback(
+                        True,
+                        "Pengembalian Berhasil Diproses",
+                        f"Transaksi **{tid_ret}** berhasil dikembalikan dan stok fasilitas sudah ditambahkan kembali.",
+                        f"Keterlambatan: {late} hari · Denda: {money(fee)}",
+                    )
                     st.rerun()
                 except ValueError as err:
-                    st.error(str(err))
+                    _set_feedback(False, "Pengembalian Gagal Diproses", str(err))
+                    st.rerun()
 
     with act_c2:
         with st.container(border=True):
@@ -564,10 +598,15 @@ def _render_transactions_tab(enriched_trx, fine_per_day):
             if b_ext.button("Perpanjang Tenggat", type="primary", icon=":material/update:", width="stretch", key="adm_extend_btn"):
                 try:
                     extend_loan(DATA, tid_mod, new_due)
-                    st.toast(f"Tenggat {tid_mod} diperpanjang ke {format_id_date(new_due.isoformat())}.", icon=":material/check_circle:")
+                    _set_feedback(
+                        True,
+                        "Tenggat Berhasil Diperpanjang",
+                        f"Jatuh tempo transaksi **{tid_mod}** diperpanjang hingga **{format_id_date(new_due.isoformat())}**.",
+                    )
                     st.rerun()
                 except ValueError as err:
-                    st.error(str(err))
+                    _set_feedback(False, "Perpanjangan Tenggat Gagal", str(err))
+                    st.rerun()
             if b_can.button("Batalkan Transaksi", icon=":material/delete_forever:", width="stretch", key="adm_cancel_trx_btn"):
                 st.session_state.confirm_cancel_tid = tid_mod
                 st.rerun()
@@ -1029,17 +1068,14 @@ def _render_user_access_panel(transactions):
                 if ub1.button("Atur ulang sandi user", icon=":material/key:", width="stretch", key="adm_reset_user_pw_btn"):
                     try:
                         reset_user_password(DATA, sel_u, new_u_pw)
-                        st.toast(f"Kata sandi akun '{sel_u}' berhasil diatur ulang.", icon=":material/check_circle:")
+                        _set_feedback(True, "Sandi User Berhasil Diatur Ulang", f"Kata sandi akun **{sel_u}** berhasil diperbarui.")
                         st.rerun()
                     except ValueError as err:
-                        st.error(str(err))
+                        _set_feedback(False, "Gagal Mengatur Ulang Sandi", str(err))
+                        st.rerun()
                 if ub2.button("Hapus akses akun user", icon=":material/person_remove:", width="stretch", key="adm_del_user_btn"):
-                    try:
-                        delete_user_account(DATA, sel_u)
-                        st.toast(f"Akun '{sel_u}' berhasil dihapus.", icon=":material/check_circle:")
-                        st.rerun()
-                    except ValueError as err:
-                        st.error(str(err))
+                    st.session_state.confirm_delete_user = sel_u
+                    st.rerun()
         else:
             st.info("Belum ada akun user terdaftar.", icon=":material/group:")
 
@@ -1055,10 +1091,16 @@ def _render_user_access_panel(transactions):
                 if st.form_submit_button("Buat akun user", type="primary", icon=":material/person_add:"):
                     try:
                         prof = register_user(DATA, au_user, au_nama, au_nim, au_pw, au_prodi)
-                        st.toast(f"Akun user '{prof['username']}' berhasil dibuat.", icon=":material/check_circle:")
+                        _set_feedback(
+                            True,
+                            "Akun User Berhasil Dibuat",
+                            f"Akun **{prof['username']}** ({prof['nama']}) berhasil ditambahkan.",
+                            f"NIM: {prof['nim']} · {prof['prodi']}",
+                        )
                         st.rerun()
                     except ValueError as err:
-                        st.error(str(err))
+                        _set_feedback(False, "Gagal Membuat Akun User", str(err))
+                        st.rerun()
 
 
 def _render_settings_tab(categories, settings, transactions):
@@ -1085,20 +1127,20 @@ def _render_settings_tab(categories, settings, transactions):
                     if st.form_submit_button("Ganti kata sandi admin", type="primary", icon=":material/key:", width="stretch"):
                         try:
                             set_admin_password(DATA, new_pw)
-                            st.toast("Kata sandi admin diperbarui.", icon=":material/lock:")
+                            _set_feedback(True, "Kata Sandi Admin Diperbarui", "Kata sandi administrator berhasil diganti.")
+                            st.rerun()
                         except ValueError as err:
-                            st.error(str(err))
+                            _set_feedback(False, "Gagal Mengganti Kata Sandi", str(err))
+                            st.rerun()
         with k2:
             with st.container(border=True):
                 st.subheader(":material/database: Data contoh & simulasi")
                 st.caption("Pulihkan inventaris & transaksi contoh atau kosongkan seluruh transaksi untuk mulai bersih.")
                 if st.button("Muat ulang data demo", icon=":material/restart_alt:", width="stretch", key="reset_demo_full"):
-                    reset_demo_data(DATA, clear_transactions=False)
-                    st.toast("Data contoh berhasil dipulihkan.", icon=":material/check_circle:")
+                    st.session_state.confirm_reset_demo = "full"
                     st.rerun()
                 if st.button("Kosongkan transaksi", icon=":material/cleaning_services:", width="stretch", key="reset_demo_empty"):
-                    reset_demo_data(DATA, clear_transactions=True)
-                    st.toast("Daftar transaksi dikosongkan dan stok dipulihkan.", icon=":material/check_circle:")
+                    st.session_state.confirm_reset_demo = "empty"
                     st.rerun()
         return
 
@@ -1113,10 +1155,11 @@ def _render_settings_tab(categories, settings, transactions):
                 if c_btn.form_submit_button("Tambah", type="primary", width="stretch"):
                     try:
                         add_category(DATA, new_cat_name)
-                        st.toast(f"Kategori '{new_cat_name}' ditambahkan.", icon=":material/check_circle:")
+                        _set_feedback(True, "Kategori Berhasil Ditambahkan", f"Kategori **{new_cat_name.strip()}** berhasil ditambahkan.")
                         st.rerun()
                     except ValueError as err:
-                        st.error(str(err))
+                        _set_feedback(False, "Gagal Menambah Kategori", str(err))
+                        st.rerun()
 
             with st.form("rename_cat_form", border=False):
                 rc1, rc2 = st.columns(2)
@@ -1125,21 +1168,18 @@ def _render_settings_tab(categories, settings, transactions):
                 if st.form_submit_button("Ubah nama kategori", icon=":material/edit:"):
                     try:
                         rename_category(DATA, old_cat, ren_cat)
-                        st.toast(f"Kategori '{old_cat}' diubah menjadi '{ren_cat}'.", icon=":material/check_circle:")
+                        _set_feedback(True, "Kategori Berhasil Diubah", f"Kategori **{old_cat}** berhasil diubah menjadi **{ren_cat.strip()}**.")
                         st.rerun()
                     except ValueError as err:
-                        st.error(str(err))
+                        _set_feedback(False, "Gagal Mengubah Kategori", str(err))
+                        st.rerun()
 
             with st.form("del_cat_form", border=False):
                 dc1, dc2 = st.columns([2.2, 1], vertical_alignment="bottom")
                 del_cat_target = dc1.selectbox("Hapus kategori kosong", categories, key="del_cat_sel")
                 if dc2.form_submit_button("Hapus", width="stretch"):
-                    try:
-                        delete_category(DATA, del_cat_target)
-                        st.toast(f"Kategori '{del_cat_target}' dihapus.", icon=":material/check_circle:")
-                        st.rerun()
-                    except ValueError as err:
-                        st.error(str(err))
+                    st.session_state.confirm_delete_category = del_cat_target
+                    st.rerun()
 
     with cfg_r:
         with st.container(border=True):
@@ -1158,7 +1198,12 @@ def _render_settings_tab(categories, settings, transactions):
                     settings["fine_per_day"] = int(s_fine)
                     settings["default_max_days"] = int(s_days)
                     save_settings(DATA, settings)
-                    st.toast("Pengaturan kampus diperbarui!", icon=":material/check_circle:")
+                    _set_feedback(
+                        True,
+                        "Pengaturan Berhasil Disimpan",
+                        f"Identitas dan aturan layanan **{settings['campus_name']}** berhasil diperbarui.",
+                        f"Tarif: {money(s_loan_fee)}/hari · Denda: {money(s_fine)}/hari · Durasi default: {int(s_days)} hari",
+                    )
                     st.rerun()
 
 
@@ -1185,8 +1230,18 @@ def render_admin(inventory, transactions, categories, settings):
             confirm_cancel_trx_dialog(st.session_state.confirm_cancel_tid, str(match.iloc[0]["nama"]), str(match.iloc[0]["nama_item"]))
         else:
             st.session_state.confirm_cancel_tid = None
-    elif st.session_state.get("admin_feedback"):
-        show_admin_feedback_dialog(st.session_state.admin_feedback)
+    elif st.session_state.get("confirm_delete_user"):
+        users_df = load_users(DATA)
+        match = users_df[users_df["username"].str.lower() == str(st.session_state.confirm_delete_user).lower()]
+        if len(match):
+            u_row = match.iloc[0]
+            confirm_delete_user_dialog(str(u_row["username"]), str(u_row["nama"]), str(u_row["nim"]))
+        else:
+            st.session_state.confirm_delete_user = None
+    elif st.session_state.get("confirm_delete_category"):
+        confirm_delete_category_dialog(str(st.session_state.confirm_delete_category))
+    elif st.session_state.get("confirm_reset_demo"):
+        confirm_reset_demo_dialog(str(st.session_state.confirm_reset_demo))
 
     fine_per_day = int(settings["fine_per_day"])
     enriched_all = enrich_transactions_status(transactions, fine_per_day)

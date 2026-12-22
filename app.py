@@ -21,11 +21,13 @@ from modul.helpers import (
     DATA,
     get_accessible_pages,
     go_to,
+    has_pending_confirm_dialog,
     logout_session,
     render_brand_logo,
     render_footer,
     render_user_chip,
     restore_session_from_url,
+    show_app_popup_dialog,
 )
 from modul.logic import (
     get_categories,
@@ -63,7 +65,11 @@ def init_state():
         "last_receipt": None,
         "confirm_delete_kode": None,
         "confirm_cancel_tid": None,
+        "confirm_delete_user": None,
+        "confirm_delete_category": None,
+        "confirm_reset_demo": None,
         "admin_feedback": None,
+        "app_popup": None,
     }
     for key, val in defaults.items():
         if key not in st.session_state:
@@ -159,6 +165,10 @@ def main():
             render_admin(inventory, transactions, categories, settings)
 
     render_footer(settings)
+
+    pending_popup = st.session_state.get("app_popup") or st.session_state.get("admin_feedback")
+    if pending_popup and not has_pending_confirm_dialog():
+        show_app_popup_dialog(pending_popup)
 
 
 main()
