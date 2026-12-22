@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="labBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E6EEF3"/>
+      <stop offset="100%" stop-color="#CFDCE5"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="320" fill="url(#labBg)"/>
+  <!-- Workbench -->
+  <rect x="0" y="218" width="600" height="102" fill="#DDD4C3"/>
+  <rect x="0" y="218" width="600" height="8" fill="#C7BCA7"/>
+  <!-- Oscilloscope / Monitor -->
+  <rect x="75" y="78" width="210" height="140" rx="12" fill="#183442"/>
+  <rect x="92" y="95" width="176" height="96" rx="6" fill="#0F232D"/>
+  <path d="M102 145 Q130 105 155 145 T208 145 T258 145" stroke="#7AD3B8" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <!-- Microcontroller Board -->
+  <rect x="335" y="148" width="175" height="70" rx="8" fill="#2A6578"/>
+  <rect x="360" y="166" width="44" height="32" rx="4" fill="#152026"/>
+  <circle cx="435" cy="182" r="10" fill="#E3B363"/>
+  <circle cx="470" cy="182" r="10" fill="#7AD3B8"/>
+  <rect x="350" y="138" width="145" height="8" rx="2" fill="#B5A68C"/>
+  <!-- Desk lamp glow -->
+  <circle cx="515" cy="60" r="70" fill="#FFF4D1" opacity="0.45"/>
+</svg>

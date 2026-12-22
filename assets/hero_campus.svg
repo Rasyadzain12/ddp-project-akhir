@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 620" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#D7E6F0"/>
+      <stop offset="45%" stop-color="#EEF2EE"/>
+      <stop offset="100%" stop-color="#F7EBD8"/>
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="56%" cy="54%" r="44%">
+      <stop offset="0%" stop-color="#FFF7DC" stop-opacity="0.95"/>
+      <stop offset="42%" stop-color="#F9E0B4" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#F9E0B4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="leftScrim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F7F4ED" stop-opacity="0.95"/>
+      <stop offset="46%" stop-color="#F7F4ED" stop-opacity="0.82"/>
+      <stop offset="68%" stop-color="#F7F4ED" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#F7F4ED" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5B8EA4"/>
+      <stop offset="55%" stop-color="#35687E"/>
+      <stop offset="100%" stop-color="#1E4657"/>
+    </linearGradient>
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8FA6B5" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#B9C7CE" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6F8691" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#96A8AF" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="wallLight" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF5EA"/>
+      <stop offset="100%" stop-color="#EAE0CD"/>
+    </linearGradient>
+    <linearGradient id="archGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE09C"/>
+      <stop offset="100%" stop-color="#D79447"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1400" height="620" fill="url(#sky)"/>
+  <rect width="1400" height="620" fill="url(#sunGlow)"/>
+
+  <!-- Distant campus ridge -->
+  <path d="M520 355 Q650 265 785 315 Q915 245 1060 288 Q1210 215 1400 250 L1400 420 L520 420 Z" fill="url(#hillFar)"/>
+  <path d="M680 370 Q830 295 975 330 Q1145 268 1400 298 L1400 435 L680 435 Z" fill="url(#hillMid)"/>
+
+  <!-- Calm courtyard reflection pool -->
+  <path d="M0 430 L1400 408 L1400 620 L0 620 Z" fill="url(#water)"/>
+  <ellipse cx="785" cy="485" rx="230" ry="26" fill="#FFECC8" opacity="0.35"/>
+  <rect x="640" y="458" width="290" height="3" rx="1.5" fill="#FFF7E2" opacity="0.55"/>
+  <rect x="705" y="474" width="160" height="2" rx="1" fill="#FFF7E2" opacity="0.45"/>
+
+  <!-- Sunlit terrace edge -->
+  <path d="M770 432 L1400 400 L1400 456 L805 466 Z" fill="#E7DEC9"/>
+  <path d="M770 432 L1400 400 L1400 409 L770 439 Z" fill="#F8F3E8"/>
+
+  <!-- Campus Pavilion & Library Wing (Right) -->
+  <g transform="translate(880, 145)">
+    <!-- Upper story -->
+    <rect x="135" y="18" width="230" height="92" rx="4" fill="url(#wallLight)"/>
+    <rect x="128" y="12" width="244" height="10" rx="2" fill="#DDD2BC"/>
+    <rect x="155" y="38" width="38" height="48" rx="19" fill="url(#archGlow)" opacity="0.9"/>
+    <rect x="208" y="38" width="38" height="48" rx="19" fill="url(#archGlow)" opacity="0.88"/>
+    <rect x="261" y="38" width="38" height="48" rx="19" fill="url(#archGlow)" opacity="0.85"/>
+    <rect x="314" y="38" width="38" height="48" rx="19" fill="#5D7D8C" opacity="0.65"/>
+
+    <!-- Main ground arcade -->
+    <rect x="35" y="106" width="445" height="156" rx="4" fill="url(#wallLight)"/>
+    <rect x="26" y="100" width="465" height="11" rx="3" fill="#D9CEB8"/>
+
+    <!-- Sunlit glass arches -->
+    <path d="M62 248 L62 162 A28 28 0 0 1 118 162 L118 248 Z" fill="url(#archGlow)"/>
+    <path d="M138 248 L138 162 A28 28 0 0 1 194 162 L194 248 Z" fill="url(#archGlow)"/>
+    <path d="M214 248 L214 162 A28 28 0 0 1 270 162 L270 248 Z" fill="url(#archGlow)"/>
+    <path d="M290 248 L290 162 A28 28 0 0 1 346 162 L346 248 Z" fill="url(#archGlow)"/>
+    <path d="M366 248 L366 162 A28 28 0 0 1 422 162 L422 248 Z" fill="#4E6F7E" opacity="0.72"/>
+
+    <!-- Minimal mullions -->
+    <rect x="88" y="135" width="3" height="113" fill="#E8DCC6" opacity="0.75"/>
+    <rect x="164" y="135" width="3" height="113" fill="#E8DCC6" opacity="0.75"/>
+    <rect x="240" y="135" width="3" height="113" fill="#E8DCC6" opacity="0.75"/>
+    <rect x="316" y="135" width="3" height="113" fill="#E8DCC6" opacity="0.75"/>
+  </g>
+
+  <!-- Campus Olive/Greenery Silhouettes -->
+  <g fill="#4E6346" opacity="0.9">
+    <ellipse cx="905" cy="312" rx="44" ry="30"/>
+    <ellipse cx="932" cy="296" rx="32" ry="26" fill="#5D7452"/>
+    <rect x="902" y="330" width="7" height="72" rx="3" fill="#4A4235"/>
+
+    <ellipse cx="1310" cy="338" rx="58" ry="36"/>
+    <ellipse cx="1282" cy="322" rx="38" ry="28" fill="#637C58"/>
+    <rect x="1306" y="360" width="8" height="58" rx="3" fill="#4A4235"/>
+  </g>
+
+  <!-- Terrace Loungers / Study Deck -->
+  <g fill="#FAF6ED" opacity="0.92">
+    <rect x="1030" y="405" width="46" height="9" rx="4"/>
+    <rect x="1095" y="402" width="46" height="9" rx="4"/>
+    <rect x="1160" y="399" width="46" height="9" rx="4"/>
+  </g>
+  <g fill="#E5A249" opacity="0.85">
+    <rect x="985" y="416" width="12" height="18" rx="2"/>
+    <rect x="1245" y="404" width="12" height="18" rx="2"/>
+  </g>
+
+  <!-- Soft Left Editorial Readability Scrim -->
+  <rect width="1400" height="620" fill="url(#leftScrim)"/>
+</svg>
