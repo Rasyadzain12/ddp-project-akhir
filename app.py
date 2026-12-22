@@ -1,3 +1,5 @@
+"""Titik masuk utama aplikasi RuangKampus (100% Python + Streamlit)."""
+
 import sys
 from datetime import date, timedelta
 from pathlib import Path
