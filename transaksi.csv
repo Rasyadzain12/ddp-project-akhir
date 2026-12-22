@@ -1,9 +1,13 @@
-id_transaksi,nama,nim,kode_barang,nama_item,jumlah,tanggal_pinjam,jatuh_tempo,tanggal_kembali,status,denda,keperluan,biaya_pinjam,metode_bayar,status_bayar,bukti_bayar
-TRX-0001,Nadia Putri,0110223011,BK-001,Algoritma dan Pemrograman,1,2026-11-13,2026-11-20,2026-11-19,Dikembalikan,0,Belajar UTS,0,Tunai di Loket,Lunas,
-TRX-0002,Raka Pratama,0110223045,FAS-001,Ruang Diskusi A,1,2026-11-16,2026-11-18,2026-11-19,Dikembalikan,2000,Rapat kelompok DDP,0,Tunai di Loket,Lunas,
-TRX-0003,Salsa Aulia,0110223078,LAB-002,Multimeter Digital,2,2026-11-19,2026-11-22,2026-11-22,Dikembalikan,0,Praktikum rangkaian,0,Tunai di Loket,Lunas,
-TRX-0004,Dimas Wijaya,0110223092,BK-002,Struktur Data dengan Python,1,2026-11-17,2026-11-23,2026-12-21,Dikembalikan,56000,Referensi tugas akhir,0,Tunai di Loket,Lunas,
-TRX-0005,Farah Nabila,0110223104,LAB-001,Arduino Uno,2,2026-11-24,2026-11-29,2026-12-21,Dikembalikan,44000,Proyek IoT kampus,0,Tunai di Loket,Lunas,
-TRX-0006,rasyad rain,0110226102,BK-002,Struktur Data dengan Python,1,2026-12-22,2026-12-24,2026-12-21,Dikembalikan,0,buat kerkom,4000,QRIS Kampus,Lunas,
-TRX-0007,rasyad,0110226102,BK-002,Struktur Data dengan Python,1,2026-12-21,2026-12-28,2026-12-21,Dikembalikan,0,,14000,QRIS Kampus,Menunggu Konfirmasi,
-TRX-0008,rasyad,0110226102,LAB-003,Laptop Praktikum,1,2026-12-22,2026-12-23,,Dipinjam,0,,2000,QRIS Kampus,Menunggu Konfirmasi,assets/uploads/bukti_LAB-003_20261221204139.jpg
+id_transaksi,nama,nim,kode_barang,nama_item,jumlah,tanggal_pinjam,jatuh_tempo,tanggal_kembali,status,denda,keperluan,biaya_pinjam,metode_bayar,status_bayar,bukti_bayar,nominal_dibayar
+TRX-0001,Nadia Putri,0110223011,BK-001,Algoritma dan Pemrograman,1,2026-11-13,2026-11-20,2026-11-19,Dikembalikan,0,Belajar UTS,14000,Tunai di Loket,Lunas,,14000
+TRX-0002,Raka Pratama,0110223045,FAS-001,Ruang Diskusi A,1,2026-11-16,2026-11-18,2026-11-19,Dikembalikan,2000,Rapat kelompok DDP,4000,Tunai di Loket,Lunas,,6000
+TRX-0003,Salsa Aulia,0110223078,LAB-002,Multimeter Digital,2,2026-11-19,2026-11-22,2026-11-22,Dikembalikan,0,Praktikum rangkaian,12000,Tunai di Loket,Lunas,,12000
+TRX-0004,Dimas Wijaya,0110223092,BK-002,Struktur Data dengan Python,1,2026-11-17,2026-11-23,2026-12-21,Dikembalikan,56000,Referensi tugas akhir,12000,Tunai di Loket,Lunas,,68000
+TRX-0005,Farah Nabila,0110223104,LAB-001,Arduino Uno,2,2026-11-24,2026-11-29,2026-12-21,Dikembalikan,44000,Proyek IoT kampus,20000,Tunai di Loket,Lunas,,64000
+TRX-0006,rasyad rain,0110226102,BK-002,Struktur Data dengan Python,1,2026-12-22,2026-12-24,2026-12-21,Dikembalikan,0,buat kerkom,4000,QRIS Kampus,Lunas,,4000
+TRX-0007,rasyad,0110226102,BK-002,Struktur Data dengan Python,1,2026-12-21,2026-12-28,2026-12-21,Dikembalikan,0,,14000,QRIS Kampus,Menunggu Konfirmasi,,0
+TRX-0008,rasyad,0110226102,LAB-003,Laptop Praktikum,1,2026-12-22,2026-12-23,,Dipinjam,0,,2000,QRIS Kampus,Menunggu Konfirmasi,assets/uploads/bukti_LAB-003_20261221204139.jpg,0
+TRX-0009,raden,0110226153,BK-001,Algoritma dan Pemrograman,1,2026-12-26,2026-12-28,,Dipinjam,0,kerkom,4000,QRIS Kampus,Menunggu Konfirmasi,assets/uploads/bukti_BK-001_20261222180256.jpg,0
+TRX-0010,raden,0110226153,BK-001,Algoritma dan Pemrograman,1,2026-12-26,2026-12-28,,Dipinjam,0,kerkom,4000,QRIS Kampus,Lunas,assets/uploads/bukti_BK-001_20261222180304.jpg,4000
+TRX-0011,raden,0110226153,BK-001,Algoritma dan Pemrograman,1,2026-12-26,2026-12-28,,Dipinjam,0,kerkom,4000,QRIS Kampus,Lunas,assets/uploads/bukti_BK-001_20261222180307.jpg,4000
+TRX-0012,raden,0110226153,LAB-001,Arduino Uno,1,2026-12-26,2027-01-02,,Dipinjam,0,kumpul kumpul,14000,QRIS Kampus,Lunas,assets/uploads/bukti_TRX-0012_20261222180751.png,14000

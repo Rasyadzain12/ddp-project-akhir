@@ -528,7 +528,7 @@ def _render_active_return_tab(active, fine_per_day):
         with st.container(border=True):
             st.subheader(":material/list_alt: Daftar peminjaman aktif")
             st.dataframe(
-                shown_active[["id_transaksi", "nama", "nim", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status_bayar", "hari_terlambat", "estimasi_denda"]],
+                shown_active[["id_transaksi", "nama", "nim", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "biaya_pinjam", "nominal_dibayar", "sisa_tagihan", "status_bayar", "hari_terlambat", "estimasi_denda"]],
                 hide_index=True,
                 column_config={
                     "id_transaksi": st.column_config.TextColumn("ID"),
@@ -538,7 +538,10 @@ def _render_active_return_tab(active, fine_per_day):
                     "jumlah": st.column_config.NumberColumn("Qty"),
                     "tanggal_pinjam": st.column_config.TextColumn("Tgl Pinjam"),
                     "jatuh_tempo": st.column_config.TextColumn("Jatuh Tempo"),
-                    "status_bayar": st.column_config.TextColumn("Bayar"),
+                    "biaya_pinjam": st.column_config.NumberColumn("Biaya", format="Rp%d"),
+                    "nominal_dibayar": st.column_config.NumberColumn("Dibayar", format="Rp%d"),
+                    "sisa_tagihan": st.column_config.NumberColumn("Sisa", format="Rp%d"),
+                    "status_bayar": st.column_config.TextColumn("Status Bayar"),
                     "hari_terlambat": st.column_config.NumberColumn("Telat (Hari)"),
                     "estimasi_denda": st.column_config.NumberColumn("Est. Denda", format="Rp%d"),
                 },
@@ -608,7 +611,7 @@ def _render_history_status_tab(scoped_df):
         return
 
     st.dataframe(
-        shown_hist[["id_transaksi", "nama", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali", "status", "metode_bayar", "status_bayar", "denda"]],
+        shown_hist[["id_transaksi", "nama", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali", "status", "biaya_pinjam", "denda", "nominal_dibayar", "metode_bayar", "status_bayar"]],
         hide_index=True,
         column_config={
             "id_transaksi": st.column_config.TextColumn("ID"),
@@ -619,9 +622,11 @@ def _render_history_status_tab(scoped_df):
             "jatuh_tempo": st.column_config.TextColumn("Jatuh Tempo"),
             "tanggal_kembali": st.column_config.TextColumn("Kembali"),
             "status": st.column_config.TextColumn("Status Pinjam"),
+            "biaya_pinjam": st.column_config.NumberColumn("Biaya", format="Rp%d"),
+            "denda": st.column_config.NumberColumn("Denda", format="Rp%d"),
+            "nominal_dibayar": st.column_config.NumberColumn("Dibayar", format="Rp%d"),
             "metode_bayar": st.column_config.TextColumn("Metode"),
             "status_bayar": st.column_config.TextColumn("Status Bayar"),
-            "denda": st.column_config.NumberColumn("Denda", format="Rp%d"),
         },
     )
 

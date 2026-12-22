@@ -249,7 +249,7 @@ def _render_verification_tab(enriched_trx, inventory):
         return
 
     st.dataframe(
-        shown_q[["id_transaksi", "tugas_verifikasi", "nama", "nim", "nama_item", "jumlah", "jadwal", "biaya_pinjam", "metode_bayar", "status_bayar", "ada_bukti"]],
+        shown_q[["id_transaksi", "tugas_verifikasi", "nama", "nim", "nama_item", "jumlah", "jadwal", "total_tagihan", "nominal_dibayar", "sisa_tagihan", "metode_bayar", "status_bayar", "ada_bukti"]],
         hide_index=True,
         column_config={
             "id_transaksi": st.column_config.TextColumn("ID"),
@@ -259,7 +259,9 @@ def _render_verification_tab(enriched_trx, inventory):
             "nama_item": st.column_config.TextColumn("Fasilitas"),
             "jumlah": st.column_config.NumberColumn("Qty"),
             "jadwal": st.column_config.TextColumn("Jadwal Pinjam"),
-            "biaya_pinjam": st.column_config.NumberColumn("Nominal", format="Rp%d"),
+            "total_tagihan": st.column_config.NumberColumn("Total Tagihan", format="Rp%d"),
+            "nominal_dibayar": st.column_config.NumberColumn("Sudah Dibayar", format="Rp%d"),
+            "sisa_tagihan": st.column_config.NumberColumn("Sisa Bayar", format="Rp%d"),
             "metode_bayar": st.column_config.TextColumn("Metode"),
             "status_bayar": st.column_config.TextColumn("Status Bayar"),
             "ada_bukti": st.column_config.TextColumn("Bukti Bayar"),
@@ -271,7 +273,7 @@ def _render_verification_tab(enriched_trx, inventory):
     if st.session_state.get("adm_ver_selected_tid") not in tid_options:
         st.session_state["adm_ver_selected_tid"] = tid_options[0]
     sel_labels = {
-        r["id_transaksi"]: f"{r['id_transaksi']} · [{r['tugas_verifikasi']}] {r['nama']} — {r['nama_item']} ({money(r['biaya_pinjam'])})"
+        r["id_transaksi"]: f"{r['id_transaksi']} · [{r['tugas_verifikasi']}] {r['nama']} — {r['nama_item']} (Tagihan {money(r['total_tagihan'])})"
         for _, r in shown_q.iterrows()
     }
     sel_tid = st.selectbox(
@@ -282,6 +284,11 @@ def _render_verification_tab(enriched_trx, inventory):
     )
     row = shown_q.loc[shown_q["id_transaksi"] == sel_tid].iloc[0]
     is_new_request = row["status"] == "Menunggu Persetujuan"
+    biaya_val = int(row["biaya_pinjam"])
+    denda_val = int(row["estimasi_denda"])
+    total_due_val = int(row["total_tagihan"])
+    paid_so_far = int(row["nominal_dibayar"])
+    sisa_val = int(row["sisa_tagihan"])
 
     inv_match = inventory[inventory["kode"] == str(row["kode_barang"])] if len(inventory) else inventory
     cur_stock = int(inv_match.iloc[0]["stok"]) if len(inv_match) else 0
@@ -305,8 +312,13 @@ def _render_verification_tab(enriched_trx, inventory):
             d2.markdown(f"**Fasilitas & Jumlah**  \n`{row['kode_barang']}` · **{req_qty} unit**")
             d3, d4 = st.columns(2)
             d3.markdown(f"**Jadwal Pinjam**  \n{format_id_date(row['tanggal_pinjam'])} – {format_id_date(row['jatuh_tempo'])}")
-            d4.markdown(f"**Tagihan & Metode**  \n**{money(row['biaya_pinjam'])}** ({row['metode_bayar']})")
+            d4.markdown(f"**Metode Pembayaran**  \n{row['metode_bayar']}")
             st.markdown(f"**Keperluan:** {row['keperluan'] or '-'}")
+
+            m_b1, m_b2, m_b3 = st.columns(3)
+            m_b1.metric("Total Tagihan", money(total_due_val), help=f"Biaya {money(biaya_val)} + Denda {money(denda_val)}")
+            m_b2.metric("Sudah Dibayar", money(paid_so_far))
+            m_b3.metric("Sisa Tagihan", money(sisa_val))
 
             if is_new_request:
                 if stock_ok:
@@ -314,18 +326,29 @@ def _render_verification_tab(enriched_trx, inventory):
                 else:
                     st.error(f"Perhatian stok: tersedia **{cur_stock} unit** (diminta {req_qty} unit, kondisi {cur_cond}).", icon=":material/warning:")
             else:
-                st.info("Transaksi ini sudah disetujui sebelumnya. Anda cukup memverifikasi status pembayarannya.", icon=":material/info:")
+                st.info("Transaksi ini sudah disetujui sebelumnya. Periksa bukti bayar, pastikan nominal diterima sesuai, lalu konfirmasi Lunas.", icon=":material/info:")
 
         with col_act:
             st.markdown("**1. Periksa Bukti Pembayaran**")
             render_payment_proof_preview(row.get("bukti_bayar", ""), key_prefix=f"ver_{sel_tid}")
             st.divider()
-            st.markdown("**2. Pilih Keputusan Verifikasi**")
+            st.markdown("**2. Catat Nominal & Keputusan Verifikasi**")
+
+            default_paid_input = max(total_due_val, paid_so_far)
+            paid_input = st.number_input(
+                "Nominal pembayaran diterima (Rp)",
+                min_value=0,
+                max_value=100000000,
+                step=500,
+                value=default_paid_input,
+                help="Otomatis terisi sesuai total tagihan. Ubah bila nominal yang diterima berbeda.",
+                key=f"ver_paid_amt_{sel_tid}",
+            )
 
             if is_new_request:
-                st.caption("Pastikan stok cukup dan bukti transfer/QRIS sesuai nominal sebelum menyetujui.")
+                st.caption("Pastikan stok cukup dan nominal transfer/QRIS sesuai sebelum menyetujui & menandai Lunas.")
                 if st.button(
-                    "Setujui Pinjaman & Tandai Lunas",
+                    f"Setujui Pinjaman & Tandai Lunas ({money(paid_input)})",
                     type="primary",
                     icon=":material/verified:",
                     width="stretch",
@@ -333,8 +356,8 @@ def _render_verification_tab(enriched_trx, inventory):
                     key=f"ver_app_paid_{sel_tid}",
                 ):
                     try:
-                        approve_loan(DATA, sel_tid, mark_paid=True)
-                        st.toast(f"{sel_tid} disetujui dan pembayaran ditandai Lunas.", icon=":material/check_circle:")
+                        approve_loan(DATA, sel_tid, mark_paid=True, paid_amount=int(paid_input))
+                        st.toast(f"{sel_tid} disetujui & tercatat Lunas ({money(paid_input)}).", icon=":material/check_circle:")
                         st.rerun()
                     except ValueError as err:
                         st.error(str(err))
@@ -367,17 +390,17 @@ def _render_verification_tab(enriched_trx, inventory):
                     except ValueError as err:
                         st.error(str(err))
             else:
-                st.caption("Konfirmasi **Lunas** bila dana/bukti valid, atau **Belum Lunas** agar user mengunggah ulang bukti.")
+                st.caption("Klik **Konfirmasi Lunas** agar nominal masuk tercatat di laporan & rekap admin.")
                 p_b1, p_b2 = st.columns(2)
                 if p_b1.button(
-                    "Konfirmasi Lunas",
+                    f"Konfirmasi Lunas ({money(paid_input)})",
                     type="primary",
                     icon=":material/verified:",
                     width="stretch",
                     key=f"ver_pay_lunas_{sel_tid}",
                 ):
-                    set_payment_status(DATA, sel_tid, paid=True)
-                    st.toast(f"Pembayaran {sel_tid} dikonfirmasi Lunas.", icon=":material/check_circle:")
+                    set_payment_status(DATA, sel_tid, paid=True, paid_amount=int(paid_input))
+                    st.toast(f"Pembayaran {sel_tid} dikonfirmasi Lunas · Nominal masuk: {money(paid_input)}.", icon=":material/check_circle:")
                     st.rerun()
                 if p_b2.button(
                     "Tandai Belum Lunas",
@@ -385,8 +408,8 @@ def _render_verification_tab(enriched_trx, inventory):
                     width="stretch",
                     key=f"ver_pay_unpaid_{sel_tid}",
                 ):
-                    set_payment_status(DATA, sel_tid, paid=False)
-                    st.toast(f"Pembayaran {sel_tid} ditandai Belum Lunas.", icon=":material/info:")
+                    set_payment_status(DATA, sel_tid, paid=False, paid_amount=0)
+                    st.toast(f"Pembayaran {sel_tid} ditandai Belum Lunas (nominal masuk Rp0).", icon=":material/info:")
                     st.rerun()
 
 
@@ -445,8 +468,23 @@ def _render_transactions_tab(enriched_trx, fine_per_day):
 
     st.caption(f"Menampilkan **{len(shown_trx)}** dari **{len(enriched_trx)}** transaksi.")
     if len(shown_trx):
+        sum_billed = int(pd.to_numeric(shown_trx["total_tagihan"], errors="coerce").fillna(0).sum())
+        sum_paid = int(pd.to_numeric(shown_trx["nominal_dibayar"], errors="coerce").fillna(0).sum())
+        sum_sisa = int(pd.to_numeric(shown_trx["sisa_tagihan"], errors="coerce").fillna(0).sum())
+        sum_fine = int(pd.to_numeric(shown_trx["estimasi_denda"], errors="coerce").fillna(0).sum())
+        paid_cnt = int((shown_trx["status_bayar"] == "Lunas").sum())
+        unpaid_cnt = int((shown_trx["sisa_tagihan"] > 0).sum())
+
+        render_arch_kpi_strip([
+            ("TOTAL TAGIHAN", money(sum_billed), "Biaya pinjam + denda pada filter ini"),
+            ("SUDAH DIBAYAR (MASUK)", money(sum_paid), f"{paid_cnt} transaksi berstatus Lunas"),
+            ("BELUM LUNAS (SISA)", money(sum_sisa), f"{unpaid_cnt} transaksi masih ada sisa"),
+            ("TOTAL DENDA", money(sum_fine), "Akumulasi denda pada filter ini"),
+        ])
+        st.markdown("")
+
         st.dataframe(
-            shown_trx[["id_transaksi", "nama", "nim", "kode_barang", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "biaya_pinjam", "metode_bayar", "status_bayar", "hari_terlambat", "estimasi_denda"]],
+            shown_trx[["id_transaksi", "nama", "nim", "kode_barang", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "biaya_pinjam", "estimasi_denda", "total_tagihan", "nominal_dibayar", "sisa_tagihan", "metode_bayar", "status_bayar"]],
             hide_index=True,
             column_config={
                 "id_transaksi": st.column_config.TextColumn("ID"),
@@ -458,11 +496,13 @@ def _render_transactions_tab(enriched_trx, fine_per_day):
                 "tanggal_pinjam": st.column_config.TextColumn("Pinjam"),
                 "jatuh_tempo": st.column_config.TextColumn("Jatuh Tempo"),
                 "status": st.column_config.TextColumn("Status"),
-                "biaya_pinjam": st.column_config.NumberColumn("Biaya", format="Rp%d"),
-                "metode_bayar": st.column_config.TextColumn("Metode"),
-                "status_bayar": st.column_config.TextColumn("Bayar"),
-                "hari_terlambat": st.column_config.NumberColumn("Telat (H)"),
+                "biaya_pinjam": st.column_config.NumberColumn("Biaya Pinjam", format="Rp%d"),
                 "estimasi_denda": st.column_config.NumberColumn("Denda", format="Rp%d"),
+                "total_tagihan": st.column_config.NumberColumn("Total Tagihan", format="Rp%d"),
+                "nominal_dibayar": st.column_config.NumberColumn("Dibayar", format="Rp%d"),
+                "sisa_tagihan": st.column_config.NumberColumn("Sisa", format="Rp%d"),
+                "metode_bayar": st.column_config.TextColumn("Metode"),
+                "status_bayar": st.column_config.TextColumn("Status Bayar"),
             },
         )
     else:
@@ -498,13 +538,15 @@ def _render_transactions_tab(enriched_trx, fine_per_day):
             due_dt = date.fromisoformat(str(ret_row["jatuh_tempo"])[:10])
             est_late = max(0, (ret_dt - due_dt).days)
             est_fee = est_late * fine_per_day
+            fine_paid_flag = False
             if est_late > 0:
                 st.warning(f"Terlambat **{est_late} hari** · Estimasi denda: **{money(est_fee)}**.", icon=":material/schedule:")
+                fine_paid_flag = st.checkbox("Denda keterlambatan sudah dibayar", value=True, key="adm_ret_fine_paid")
             else:
                 st.info(f"Tepat waktu (jatuh tempo {format_id_date(ret_row['jatuh_tempo'])}) · Denda: **Rp0**.", icon=":material/verified:")
             if st.button("Konfirmasi Pengembalian", type="primary", icon=":material/assignment_return:", width="stretch", key="adm_confirm_return_btn"):
                 try:
-                    late, fee = return_loan(DATA, tid_ret, ret_dt)
+                    late, fee = return_loan(DATA, tid_ret, ret_dt, fine_paid=fine_paid_flag)
                     st.toast(f"{tid_ret} selesai · Telat {late} hari · Denda {money(fee)}", icon=":material/check_circle:")
                     st.rerun()
                 except ValueError as err:
@@ -856,13 +898,15 @@ def _render_reports_tab(inventory, transactions, categories, settings):
         payment_status=rep_pay,
     )
 
-    total_loan_fee = int(pd.to_numeric(rep_df["biaya_pinjam"], errors="coerce").fillna(0).sum())
+    total_billed = int(pd.to_numeric(rep_df["total_tagihan"], errors="coerce").fillna(0).sum())
+    total_paid = int(pd.to_numeric(rep_df["nominal_dibayar"], errors="coerce").fillna(0).sum())
+    total_sisa = int(pd.to_numeric(rep_df["sisa_tagihan"], errors="coerce").fillna(0).sum())
     total_fine = int(pd.to_numeric(rep_df["denda"], errors="coerce").fillna(0).sum())
     render_arch_kpi_strip([
-        ("TRANSAKSI", len(rep_df), "Sesuai filter aktif"),
-        ("DIPINJAM", int((rep_df["status"] == "Dipinjam").sum()), "Masih berjalan"),
-        ("BIAYA LAYANAN", money(total_loan_fee), "Total tarif pinjam"),
-        ("AKUMULASI DENDA", money(total_fine), "Denda tercatat"),
+        ("TRANSAKSI", len(rep_df), f"Aktif dipinjam: {int((rep_df['status'] == 'Dipinjam').sum())}"),
+        ("PEMBAYARAN MASUK", money(total_paid), f"{int((rep_df['status_bayar'] == 'Lunas').sum())} transaksi Lunas"),
+        ("BELUM LUNAS (SISA)", money(total_sisa), f"{int((rep_df['sisa_tagihan'] > 0).sum())} transaksi masih ada sisa"),
+        ("TOTAL TAGIHAN", money(total_billed), f"Termasuk denda {money(total_fine)}"),
     ])
     st.markdown("")
 
@@ -870,18 +914,38 @@ def _render_reports_tab(inventory, transactions, categories, settings):
         _render_report_charts(rep_df, inventory, transactions)
 
     st.dataframe(
-        rep_df[["id_transaksi", "nama", "nim", "kategori", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "biaya_pinjam", "status_bayar", "hari_terlambat", "denda"]],
+        rep_df[["id_transaksi", "nama", "nim", "kategori", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "biaya_pinjam", "denda", "total_tagihan", "nominal_dibayar", "sisa_tagihan", "status_bayar"]],
         hide_index=True,
+        column_config={
+            "id_transaksi": st.column_config.TextColumn("ID"),
+            "nama": st.column_config.TextColumn("Peminjam"),
+            "nim": st.column_config.TextColumn("NIM"),
+            "kategori": st.column_config.TextColumn("Kategori"),
+            "nama_item": st.column_config.TextColumn("Item"),
+            "jumlah": st.column_config.NumberColumn("Qty"),
+            "tanggal_pinjam": st.column_config.TextColumn("Pinjam"),
+            "jatuh_tempo": st.column_config.TextColumn("Jatuh Tempo"),
+            "status": st.column_config.TextColumn("Status"),
+            "biaya_pinjam": st.column_config.NumberColumn("Biaya Pinjam", format="Rp%d"),
+            "denda": st.column_config.NumberColumn("Denda", format="Rp%d"),
+            "total_tagihan": st.column_config.NumberColumn("Total Tagihan", format="Rp%d"),
+            "nominal_dibayar": st.column_config.NumberColumn("Dibayar", format="Rp%d"),
+            "sisa_tagihan": st.column_config.NumberColumn("Sisa", format="Rp%d"),
+            "status_bayar": st.column_config.TextColumn("Status Bayar"),
+        },
     )
 
     summary_txt = (
         f"LAPORAN OPERASIONAL RUANGKAMPUS - {settings['campus_name']}\n"
-        f"Tanggal Cetak  : {date.today().isoformat()}\n"
-        f"Total Transaksi: {len(rep_df)}\n"
-        f"Aktif Dipinjam : {int((rep_df['status'] == 'Dipinjam').sum())}\n"
-        f"Dikembalikan   : {int((rep_df['status'] == 'Dikembalikan').sum())}\n"
-        f"Total Denda    : {money(total_fine)}\n\n"
-        + rep_df[["id_transaksi", "nama", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "denda"]].to_string(index=False)
+        f"Tanggal Cetak     : {date.today().isoformat()}\n"
+        f"Total Transaksi   : {len(rep_df)}\n"
+        f"Aktif Dipinjam    : {int((rep_df['status'] == 'Dipinjam').sum())}\n"
+        f"Dikembalikan      : {int((rep_df['status'] == 'Dikembalikan').sum())}\n"
+        f"Total Tagihan     : {money(total_billed)}\n"
+        f"Pembayaran Masuk  : {money(total_paid)}\n"
+        f"Belum Lunas (Sisa): {money(total_sisa)}\n"
+        f"Total Denda       : {money(total_fine)}\n\n"
+        + rep_df[["id_transaksi", "nama", "nama_item", "jumlah", "tanggal_pinjam", "jatuh_tempo", "status", "biaya_pinjam", "denda", "nominal_dibayar", "status_bayar"]].to_string(index=False)
     )
     dl1, dl2, dl3 = st.columns(3)
     dl1.download_button("Unduh laporan transaksi (CSV)", rep_df.to_csv(index=False).encode("utf-8-sig"), "laporan_transaksi_ruangkampus.csv", "text/csv", type="primary", icon=":material/download:", width="stretch", key="dl_trx_csv")

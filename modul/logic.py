@@ -17,7 +17,8 @@ INVENTORY_COLUMNS = [
 TRANSACTION_COLUMNS = [
     "id_transaksi", "nama", "nim", "kode_barang", "nama_item",
     "jumlah", "tanggal_pinjam", "jatuh_tempo", "tanggal_kembali",
-    "status", "denda", "keperluan", "biaya_pinjam", "metode_bayar", "status_bayar", "bukti_bayar",
+    "status", "denda", "keperluan", "biaya_pinjam", "metode_bayar",
+    "status_bayar", "bukti_bayar", "nominal_dibayar",
 ]
 USER_COLUMNS = ["username", "nama", "nim", "prodi", "password_hash", "created_at"]
 
@@ -84,7 +85,7 @@ class FasilitasKampus(ItemInventaris):
 class Peminjaman:
     """Class untuk mencatat satu transaksi peminjaman."""
 
-    def __init__(self, tid, nama, nim, kode, nama_item, jumlah, mulai, selesai, keperluan="", biaya_pinjam=0, metode_bayar="QRIS Kampus", status_bayar="Menunggu Konfirmasi", status="Menunggu Persetujuan", bukti_bayar=""):
+    def __init__(self, tid, nama, nim, kode, nama_item, jumlah, mulai, selesai, keperluan="", biaya_pinjam=0, metode_bayar="QRIS Kampus", status_bayar="Menunggu Konfirmasi", status="Menunggu Persetujuan", bukti_bayar="", nominal_dibayar=0):
         self.id_transaksi = tid
         self.nama = nama
         self.nim = nim
@@ -100,6 +101,7 @@ class Peminjaman:
         self.metode_bayar = metode_bayar
         self.status_bayar = status_bayar
         self.bukti_bayar = bukti_bayar
+        self.nominal_dibayar = max(0, int(nominal_dibayar))
 
     def to_record(self):
         return [
@@ -107,6 +109,7 @@ class Peminjaman:
             self.nama_item, self.jumlah, self.tanggal_pinjam,
             self.jatuh_tempo, "", self.status, self.denda, self.keperluan,
             self.biaya_pinjam, self.metode_bayar, self.status_bayar, self.bukti_bayar,
+            self.nominal_dibayar,
         ]
 
 
@@ -380,11 +383,11 @@ def _default_transaction_rows(today=None):
         return (ref + timedelta(days=selisih)).isoformat()
 
     return [
-        ["TRX-0001", "Nadia Putri", "0110223011", "BK-001", "Algoritma dan Pemrograman", 1, tgl(-12), tgl(-5), tgl(-6), "Dikembalikan", 0, "Belajar UTS", 14000, "QRIS Kampus", "Lunas", ""],
-        ["TRX-0002", "Raka Pratama", "0110223045", "FAS-001", "Ruang Diskusi A", 1, tgl(-9), tgl(-7), tgl(-6), "Dikembalikan", 2000, "Rapat kelompok DDP", 4000, "Tunai di Loket", "Lunas", ""],
-        ["TRX-0003", "Salsa Aulia", "0110223078", "LAB-002", "Multimeter Digital", 2, tgl(-6), tgl(-3), tgl(-3), "Dikembalikan", 0, "Praktikum rangkaian", 12000, "Transfer Bank", "Lunas", ""],
-        ["TRX-0004", "Dimas Wijaya", "0110223092", "BK-002", "Struktur Data dengan Python", 1, tgl(-8), tgl(-2), "", "Dipinjam", 0, "Referensi tugas akhir", 12000, "QRIS Kampus", "Lunas", ""],
-        ["TRX-0005", "Farah Nabila", "0110223104", "LAB-001", "Arduino Uno", 2, tgl(-1), tgl(4), "", "Dipinjam", 0, "Proyek IoT kampus", 20000, "Transfer Bank", "Lunas", ""],
+        ["TRX-0001", "Nadia Putri", "0110223011", "BK-001", "Algoritma dan Pemrograman", 1, tgl(-12), tgl(-5), tgl(-6), "Dikembalikan", 0, "Belajar UTS", 14000, "QRIS Kampus", "Lunas", "", 14000],
+        ["TRX-0002", "Raka Pratama", "0110223045", "FAS-001", "Ruang Diskusi A", 1, tgl(-9), tgl(-7), tgl(-6), "Dikembalikan", 2000, "Rapat kelompok DDP", 4000, "Tunai di Loket", "Lunas", "", 6000],
+        ["TRX-0003", "Salsa Aulia", "0110223078", "LAB-002", "Multimeter Digital", 2, tgl(-6), tgl(-3), tgl(-3), "Dikembalikan", 0, "Praktikum rangkaian", 12000, "Transfer Bank", "Lunas", "", 12000],
+        ["TRX-0004", "Dimas Wijaya", "0110223092", "BK-002", "Struktur Data dengan Python", 1, tgl(-8), tgl(-2), "", "Dipinjam", 0, "Referensi tugas akhir", 12000, "QRIS Kampus", "Lunas", "", 12000],
+        ["TRX-0005", "Farah Nabila", "0110223104", "LAB-001", "Arduino Uno", 2, tgl(-1), tgl(4), "", "Dipinjam", 0, "Proyek IoT kampus", 20000, "Transfer Bank", "Lunas", "", 20000],
     ]
 
 
@@ -448,6 +451,7 @@ def load_transactions(folder):
     if not path.exists():
         seed_data(folder)
     df = pd.read_csv(path, dtype=str)
+    had_paid_col = "nominal_dibayar" in df.columns
     for col in TRANSACTION_COLUMNS:
         if col not in df.columns:
             df[col] = ""
@@ -463,6 +467,10 @@ def load_transactions(folder):
     df["jumlah"] = pd.to_numeric(df["jumlah"], errors="coerce").fillna(1).astype(int)
     df["denda"] = pd.to_numeric(df["denda"], errors="coerce").fillna(0).astype(int)
     df["biaya_pinjam"] = pd.to_numeric(df["biaya_pinjam"], errors="coerce").fillna(0).astype(int)
+    df["nominal_dibayar"] = pd.to_numeric(df["nominal_dibayar"], errors="coerce").fillna(0).astype(int)
+    if not had_paid_col and len(df):
+        lunas_mask = df["status_bayar"] == "Lunas"
+        df.loc[lunas_mask, "nominal_dibayar"] = df.loc[lunas_mask, "biaya_pinjam"] + df.loc[lunas_mask, "denda"]
     return df[TRANSACTION_COLUMNS]
 
 
@@ -470,7 +478,7 @@ def save_transactions(folder, df):
     out = df.copy()
     for col in TRANSACTION_COLUMNS:
         if col not in out.columns:
-            out[col] = 0 if col in ("jumlah", "denda", "biaya_pinjam") else ""
+            out[col] = 0 if col in ("jumlah", "denda", "biaya_pinjam", "nominal_dibayar") else ""
     out[TRANSACTION_COLUMNS].to_csv(Path(folder) / "transaksi.csv", index=False)
 
 
@@ -710,8 +718,8 @@ def create_loan(folder, nama, nim, kode, jumlah, lama, tgl_mulai, tgl_selesai=No
     return tid
 
 
-def approve_loan(folder, tid, mark_paid=False):
-    """Setujui pengajuan peminjaman, kurangi stok inventaris, dan opsional tandai pembayaran lunas."""
+def approve_loan(folder, tid, mark_paid=False, paid_amount=None):
+    """Setujui pengajuan peminjaman, kurangi stok inventaris, dan opsional catat pembayaran lunas."""
     trx = load_transactions(folder)
     inv = load_inventory(folder)
     idx = _find_tx_index(trx, tid)
@@ -736,7 +744,10 @@ def approve_loan(folder, tid, mark_paid=False):
     inv.loc[inv_idx, "stok"] = cur_stock - qty
     trx.loc[idx, "status"] = "Dipinjam"
     if mark_paid:
+        default_due = int(trx.loc[idx, "biaya_pinjam"]) + int(trx.loc[idx, "denda"])
+        amount = max(0, int(default_due if paid_amount is None else paid_amount))
         trx.loc[idx, "status_bayar"] = "Lunas"
+        trx.loc[idx, "nominal_dibayar"] = amount
     save_inventory(folder, inv)
     save_transactions(folder, trx)
 
@@ -750,6 +761,7 @@ def reject_loan(folder, tid):
     trx.loc[idx, "status"] = "Ditolak"
     if trx.loc[idx, "status_bayar"] != "Lunas":
         trx.loc[idx, "status_bayar"] = "Belum Lunas"
+        trx.loc[idx, "nominal_dibayar"] = 0
     save_transactions(folder, trx)
 
 
@@ -767,19 +779,26 @@ def submit_payment_proof(folder, tid, metode_bayar, bukti_bayar=""):
     save_transactions(folder, trx)
 
 
-def set_payment_status(folder, tid, paid=True):
-    """Admin menentukan status pembayaran transaksi menjadi Lunas atau Belum Lunas."""
+def set_payment_status(folder, tid, paid=True, paid_amount=None):
+    """Admin menentukan status pembayaran transaksi menjadi Lunas/Belum Lunas beserta nominal diterima."""
     trx = load_transactions(folder)
     idx = _find_tx_index(trx, tid)
-    trx.loc[idx, "status_bayar"] = "Lunas" if paid else "Belum Lunas"
+    if paid:
+        default_due = int(trx.loc[idx, "biaya_pinjam"]) + int(trx.loc[idx, "denda"])
+        amount = max(0, int(default_due if paid_amount is None else paid_amount))
+        trx.loc[idx, "status_bayar"] = "Lunas"
+        trx.loc[idx, "nominal_dibayar"] = amount
+    else:
+        trx.loc[idx, "status_bayar"] = "Belum Lunas"
+        trx.loc[idx, "nominal_dibayar"] = max(0, int(0 if paid_amount is None else paid_amount))
     save_transactions(folder, trx)
 
 
-def mark_loan_paid(folder, tid):
-    set_payment_status(folder, tid, paid=True)
+def mark_loan_paid(folder, tid, paid_amount=None):
+    set_payment_status(folder, tid, paid=True, paid_amount=paid_amount)
 
 
-def return_loan(folder, tid, actual):
+def return_loan(folder, tid, actual, fine_paid=False):
     trx = load_transactions(folder)
     inv = load_inventory(folder)
     fine_rate = int(load_settings(folder).get("fine_per_day", FINE_PER_DAY))
@@ -794,6 +813,12 @@ def return_loan(folder, tid, actual):
 
     _adjust_stock(inv, str(trx.loc[idx, "kode_barang"]), int(trx.loc[idx, "jumlah"]))
     trx.loc[idx, ["status", "tanggal_kembali", "denda"]] = ["Dikembalikan", actual.isoformat(), fee]
+    if fee > 0:
+        cur_paid = int(trx.loc[idx, "nominal_dibayar"])
+        if fine_paid:
+            trx.loc[idx, "nominal_dibayar"] = cur_paid + fee
+        elif trx.loc[idx, "status_bayar"] == "Lunas":
+            trx.loc[idx, "status_bayar"] = "Belum Lunas"
     save_inventory(folder, inv)
     save_transactions(folder, trx)
     return late, fee
@@ -848,16 +873,22 @@ def get_item_booked_dates(folder, kode):
 
 
 def enrich_transactions_status(trx, fine_per_day, ref_date=None):
-    """Hitung kolom hari_terlambat dan estimasi_denda untuk tiap transaksi."""
+    """Hitung kolom keterlambatan, estimasi denda, total tagihan, dan sisa tagihan."""
     df = trx.copy()
     if df.empty:
-        df["hari_terlambat"] = pd.Series(dtype="int")
-        df["estimasi_denda"] = pd.Series(dtype="int")
+        for col in ("hari_terlambat", "estimasi_denda", "total_tagihan", "sisa_tagihan"):
+            df[col] = pd.Series(dtype="int")
         return df
+
+    if "nominal_dibayar" not in df.columns:
+        df["nominal_dibayar"] = 0
+    df["nominal_dibayar"] = pd.to_numeric(df["nominal_dibayar"], errors="coerce").fillna(0).astype(int)
 
     today = ref_date or date.today()
     late_days = []
     est_fines = []
+    total_bills = []
+    remaining_bills = []
     for _, row in df.iterrows():
         due = _safe_date(row["jatuh_tempo"])
         if row["status"] == "Dipinjam":
@@ -867,11 +898,23 @@ def enrich_transactions_status(trx, fine_per_day, ref_date=None):
             ret = _safe_date(row["tanggal_kembali"])
             late = max(0, (ret - due).days) if (due and ret) else 0
             fine = int(row["denda"])
+        biaya = int(row["biaya_pinjam"])
+        dibayar = int(row["nominal_dibayar"])
+        if row["status"] == "Ditolak":
+            tot = 0
+            sisa = 0
+        else:
+            tot = biaya + fine
+            sisa = max(0, tot - dibayar)
         late_days.append(late)
         est_fines.append(fine)
+        total_bills.append(tot)
+        remaining_bills.append(sisa)
 
     df["hari_terlambat"] = late_days
     df["estimasi_denda"] = est_fines
+    df["total_tagihan"] = total_bills
+    df["sisa_tagihan"] = remaining_bills
     return df
 
 
