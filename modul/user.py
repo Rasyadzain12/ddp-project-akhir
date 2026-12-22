@@ -358,9 +358,8 @@ def render_pinjam(inventory, settings):
         if (st.session_state.cal_end - st.session_state.cal_start).days > item_max_days:
             st.session_state.cal_end = st.session_state.cal_start + timedelta(days=item_max_days)
 
-        cal_ver = st.session_state.get("cal_ver", 0)
         picked_start, picked_end = date_range_calendar(
-            key=f"loan_swipe_calendar_{cal_ver}",
+            key="loan_date_calendar",
             start_date=st.session_state.cal_start,
             end_date=st.session_state.cal_end,
             min_date=date.today(),

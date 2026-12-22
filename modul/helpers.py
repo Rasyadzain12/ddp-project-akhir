@@ -2,7 +2,7 @@ import hashlib
 import io
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageDraw
 import streamlit as st
 
 from modul.logic import (
@@ -25,9 +25,9 @@ UPLOADS = ASSETS / "uploads"
 USER_PAGES = ["Beranda", "Katalog", "Ajukan Pinjam", "Pengembalian"]
 ADMIN_PAGES = ["Beranda", "Katalog", "Ajukan Pinjam", "Pengembalian", "Admin"]
 IMAGE_PRESETS = {
-    "library": ("photo_library.jpg", "card_library.svg"),
-    "lab": ("photo_lab.jpg", "card_lab.svg"),
-    "facility": ("photo_facility.jpg", "card_facility.svg"),
+    "library": "photo_library.jpg",
+    "lab": "photo_lab.jpg",
+    "facility": "photo_facility.jpg",
 }
 
 
@@ -101,17 +101,38 @@ def logout_session():
 # =============================================================================
 # 3. GAMBAR, UNGGAHAN & FORMAT TANGGAL
 # =============================================================================
+def _build_placeholder_png(preset_key="facility", width=640, height=360):
+    """Bangun gambar cadangan PNG murni Python (Pillow) tanpa file SVG/XML."""
+    palettes = {
+        "hero": ((234, 229, 220), (125, 88, 50), (35, 33, 30)),
+        "library": ((238, 232, 222), (142, 99, 52), (48, 42, 36)),
+        "lab": ((230, 233, 229), (90, 107, 92), (35, 33, 30)),
+        "facility": ((235, 229, 220), (140, 123, 107), (35, 33, 30)),
+    }
+    bg, accent, ink = palettes.get(preset_key, palettes["facility"])
+    img = Image.new("RGB", (width, height), bg)
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle((28, 28, width - 28, height - 28), radius=24, outline=accent, width=3)
+    draw.rounded_rectangle((56, 56, 176, 84), radius=12, fill=ink)
+    draw.rounded_rectangle((56, height - 96, width - 56, height - 56), radius=14, fill=accent)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
 def _preset_path(preset_key):
-    for fname in IMAGE_PRESETS.get(preset_key, ("photo_facility.jpg", "card_facility.svg")):
-        fpath = ASSETS / fname
-        if fpath.exists():
-            return str(fpath)
-    return ""
+    fname = IMAGE_PRESETS.get(preset_key, "photo_facility.jpg")
+    fpath = ASSETS / fname
+    if fpath.exists():
+        return str(fpath)
+    return _build_placeholder_png(preset_key)
 
 
 def hero_photo_path():
     hero_photo = ASSETS / "hero_campus_photo.jpg"
-    return str(hero_photo if hero_photo.exists() else (ASSETS / "hero_campus.svg"))
+    if hero_photo.exists():
+        return str(hero_photo)
+    return _build_placeholder_png("hero", width=960, height=540)
 
 
 def resolve_item_image_path(gambar, kategori):

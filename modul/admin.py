@@ -25,7 +25,6 @@ from modul.logic import (
     get_categories,
     load_inventory,
     load_users,
-    mark_loan_paid,
     money,
     reject_loan,
     rename_category,

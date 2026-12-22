@@ -29,5 +29,3 @@ borderColor = "#DED8CC"
 primaryColor = "#183442"
 linkColor = "#8E6334"
 
-[server]
-enableStaticServing = true
